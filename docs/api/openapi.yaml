@@ -1,0 +1,1335 @@
+openapi: 3.0.3
+info:
+  title: Atlas API
+  version: 1.0.0
+  description: |
+    REST API contract for the Atlas MVP (v0.1 – v1.0).
+    Source documents: "Atlas — API Design Specification 1.0" and
+    "Atlas — Database Design Specification 1.0" (both approved 14/12/2026).
+
+    Conventions:
+    - Prefix `/api/v1`, JSON, snake_case keys.
+    - Public endpoints are read-only, unauthenticated, and return `published` content only.
+      Draft or soft-deleted resources respond `404`.
+    - Public resources are addressed by `slug`; admin resources by `id`.
+    - Lists are paginated with `page` / `per_page` (default 12, max 50).
+    - Errors use the Laravel format `{ "message", "errors"? }`.
+    - Admin endpoints require a Laravel Sanctum SPA session (cookie + `X-XSRF-TOKEN`).
+    - The AI Assistant endpoint is out of MVP scope (v1.1) and is not part of this contract.
+servers:
+  - url: http://localhost:8000
+    description: Local development
+tags:
+  - name: System
+    description: Health and service status
+  - name: Regions
+    description: Administrative regions (country, province, district) and their places
+  - name: Places
+    description: Published places shown on the map
+  - name: Articles
+    description: Published Markdown articles about places
+  - name: Categories
+    description: Place categories
+  - name: Search
+    description: MySQL keyword search across places and articles
+  - name: Admin Auth
+    description: Sanctum SPA session login for CMS admins
+  - name: Admin Places
+    description: CMS management of places
+  - name: Admin Articles
+    description: CMS management of articles
+  - name: Admin Categories
+    description: CMS management of categories
+  - name: Admin Sources
+    description: CMS management of reference sources
+  - name: Admin Media
+    description: CMS image upload and metadata
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      security: []  # public endpoint
+      summary: Health check including database connectivity
+      responses:
+        '200':
+          description: Service and database are reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [status, database]
+                    properties:
+                      status: { type: string, enum: [ok] }
+                      database: { type: string, enum: [ok] }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  # ---------------------------------------------------------------- Public: Regions
+  /api/v1/regions:
+    get:
+      tags: [Regions]
+      operationId: listRegions
+      security: []  # public endpoint
+      summary: List regions
+      parameters:
+        - name: parent
+          in: query
+          description: Slug of the parent region; omit for top-level regions
+          schema: { type: string }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Paginated regions
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Region' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/regions/{slug}:
+    get:
+      tags: [Regions]
+      operationId: getRegion
+      security: []  # public endpoint
+      summary: Region detail
+      parameters: [ { $ref: '#/components/parameters/Slug' } ]
+      responses:
+        '200':
+          description: Region
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Region' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/regions/{slug}/children:
+    get:
+      tags: [Regions]
+      operationId: listRegionChildren
+      security: []  # public endpoint
+      summary: Child regions
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Paginated child regions
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Region' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/regions/{slug}/places:
+    get:
+      tags: [Regions]
+      operationId: listRegionPlaces
+      security: []  # public endpoint
+      summary: Published places in a region (shortcut for /places?region={slug})
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/CategoryFilter'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200': { $ref: '#/components/responses/PlaceSummaryPage' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ---------------------------------------------------------------- Public: Places
+  /api/v1/places:
+    get:
+      tags: [Places]
+      operationId: listPlaces
+      security: []  # public endpoint
+      summary: List published places for map markers and the explore list
+      description: |
+        When `bbox` is given, results are limited to places inside the box and
+        `per_page` is capped at 50.
+      parameters:
+        - name: region
+          in: query
+          description: Region slug; includes places of descendant regions
+          schema: { type: string }
+        - $ref: '#/components/parameters/CategoryFilter'
+        - name: bbox
+          in: query
+          description: 'Viewport as "south,west,north,east" in decimal degrees'
+          schema:
+            type: string
+            pattern: '^-?\d+(\.\d+)?,-?\d+(\.\d+)?,-?\d+(\.\d+)?,-?\d+(\.\d+)?$'
+          example: '10.70,106.60,10.85,106.75'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200': { $ref: '#/components/responses/PlaceSummaryPage' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/v1/places/{slug}:
+    get:
+      tags: [Places]
+      operationId: getPlace
+      security: []  # public endpoint
+      summary: Place detail (articles are loaded separately)
+      parameters: [ { $ref: '#/components/parameters/Slug' } ]
+      responses:
+        '200':
+          description: Place
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/PlaceDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/places/{slug}/articles:
+    get:
+      tags: [Places]
+      operationId: listPlaceArticles
+      security: []  # public endpoint
+      summary: Published articles of a place
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/ArticleType' }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Paginated article summaries, overview first, then detail by published_at desc
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/ArticleSummary' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ---------------------------------------------------------------- Public: Articles
+  /api/v1/articles/{slug}:
+    get:
+      tags: [Articles]
+      operationId: getArticle
+      security: []  # public endpoint
+      summary: Article detail with Markdown content
+      parameters: [ { $ref: '#/components/parameters/Slug' } ]
+      responses:
+        '200':
+          description: Article
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ArticleDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/articles/{slug}/sources:
+    get:
+      tags: [Articles]
+      operationId: listArticleSources
+      security: []  # public endpoint
+      summary: Sources of an article
+      parameters: [ { $ref: '#/components/parameters/Slug' } ]
+      responses:
+        '200':
+          description: Sources (not paginated)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Source' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Public: Categories
+  /api/v1/categories:
+    get:
+      tags: [Categories]
+      operationId: listCategories
+      security: []  # public endpoint
+      summary: All categories (not paginated)
+      parameters:
+        - name: applies_to
+          in: query
+          description: Return categories that apply to this entity type (also includes "both")
+          schema: { type: string, enum: [place, article] }
+      responses:
+        '200':
+          description: Categories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Category' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/categories/{slug}:
+    get:
+      tags: [Categories]
+      operationId: getCategory
+      security: []  # public endpoint
+      summary: Category detail
+      parameters: [ { $ref: '#/components/parameters/Slug' } ]
+      responses:
+        '200':
+          description: Category
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Category' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Public: Search
+  /api/v1/search:
+    get:
+      tags: [Search]
+      operationId: search
+      security: []  # public endpoint
+      summary: Keyword search over published places and articles (MySQL FULLTEXT)
+      description: Accent-insensitive; "ben thanh" matches "Bến Thành".
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 100 }
+        - name: type
+          in: query
+          schema: { type: string, enum: [all, place, article], default: all }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Paginated mixed results ordered by relevance
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/SearchResult' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  # ---------------------------------------------------------------- Admin: Auth
+  /sanctum/csrf-cookie:
+    get:
+      tags: [Admin Auth]
+      operationId: getCsrfCookie
+      security: []  # public endpoint
+      summary: Initialise the CSRF cookie before login (Laravel Sanctum)
+      responses:
+        '204': { description: XSRF-TOKEN cookie set }
+  /api/v1/admin/auth/login:
+    post:
+      tags: [Admin Auth]
+      operationId: adminLogin
+      security: []  # public endpoint
+      summary: Log in an admin (session cookie)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 255 }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AdminUser' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/v1/admin/auth/logout:
+    post:
+      tags: [Admin Auth]
+      operationId: adminLogout
+      summary: Log out
+      security: [ { sanctumSession: [] } ]
+      responses:
+        '204': { description: Logged out }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /api/v1/admin/auth/me:
+    get:
+      tags: [Admin Auth]
+      operationId: adminMe
+      summary: Current admin
+      security: [ { sanctumSession: [] } ]
+      responses:
+        '200':
+          description: Current admin
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AdminUser' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  # ---------------------------------------------------------------- Admin: Places
+  /api/v1/admin/places:
+    get:
+      tags: [Admin Places]
+      operationId: adminListPlaces
+      summary: List places in any status
+      security: [ { sanctumSession: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/StatusFilter'
+        - $ref: '#/components/parameters/AdminSearch'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Paginated places
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/AdminPlace' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Admin Places]
+      operationId: adminCreatePlace
+      summary: Create a place (always created as draft)
+      security: [ { sanctumSession: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaceInput' }
+      responses:
+        '201': { $ref: '#/components/responses/AdminPlaceResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/admin/places/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [Admin Places]
+      operationId: adminGetPlace
+      summary: Place in any status
+      security: [ { sanctumSession: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/AdminPlaceResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Admin Places]
+      operationId: adminUpdatePlace
+      summary: Update a place (status is changed only via publish/unpublish)
+      security: [ { sanctumSession: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaceInput' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminPlaceResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Admin Places]
+      operationId: adminDeletePlace
+      summary: Soft-delete a place
+      description: Rejected with 409 while the place still has articles that are not deleted.
+      security: [ { sanctumSession: [] } ]
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/places/{id}/publish:
+    post:
+      tags: [Admin Places]
+      operationId: adminPublishPlace
+      summary: Publish a place
+      description: Requires a region, valid coordinates and a short description; sets published_at on first publish.
+      security: [ { sanctumSession: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/AdminPlaceResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/admin/places/{id}/unpublish:
+    post:
+      tags: [Admin Places]
+      operationId: adminUnpublishPlace
+      summary: Return a place to draft
+      security: [ { sanctumSession: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/AdminPlaceResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Admin: Articles
+  /api/v1/admin/articles:
+    get:
+      tags: [Admin Articles]
+      operationId: adminListArticles
+      summary: List articles in any status
+      security: [ { sanctumSession: [] } ]
+      parameters:
+        - name: place_id
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/ArticleType' }
+        - $ref: '#/components/parameters/StatusFilter'
+        - $ref: '#/components/parameters/AdminSearch'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Paginated articles
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/AdminArticle' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Admin Articles]
+      operationId: adminCreateArticle
+      summary: Create an article (always created as draft)
+      description: A second overview for the same place is rejected with 422.
+      security: [ { sanctumSession: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ArticleInput' }
+      responses:
+        '201': { $ref: '#/components/responses/AdminArticleResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/admin/articles/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [Admin Articles]
+      operationId: adminGetArticle
+      summary: Article in any status (used for CMS preview)
+      security: [ { sanctumSession: [] } ]
+      responses:
+        '200': { $ref: '#/components/responses/AdminArticleResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Admin Articles]
+      operationId: adminUpdateArticle
+      summary: Update an article (status is changed only via publish/unpublish)
+      security: [ { sanctumSession: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ArticleInput' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminArticleResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Admin Articles]
+      operationId: adminDeleteArticle
+      summary: Soft-delete an article (pivot rows are detached by the app in a transaction)
+      security: [ { sanctumSession: [] } ]
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/articles/{id}/publish:
+    post:
+      tags: [Admin Articles]
+      operationId: adminPublishArticle
+      summary: Publish an article
+      description: |
+        Requires excerpt, content, at least one source, and credit + license on every
+        attached media (cover and article_media). Sets published_at on first publish.
+      security: [ { sanctumSession: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/AdminArticleResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/admin/articles/{id}/unpublish:
+    post:
+      tags: [Admin Articles]
+      operationId: adminUnpublishArticle
+      summary: Return an article to draft
+      security: [ { sanctumSession: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/AdminArticleResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Admin: Categories
+  /api/v1/admin/categories:
+    get:
+      tags: [Admin Categories]
+      operationId: adminListCategories
+      summary: List categories
+      security: [ { sanctumSession: [] } ]
+      responses:
+        '200':
+          description: Categories (not paginated)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdminCategory' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [Admin Categories]
+      operationId: adminCreateCategory
+      summary: Create a category
+      security: [ { sanctumSession: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryInput' }
+      responses:
+        '201': { $ref: '#/components/responses/AdminCategoryResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/admin/categories/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put:
+      tags: [Admin Categories]
+      operationId: adminUpdateCategory
+      summary: Update a category
+      description: Changing applies_to is rejected with 422 if it would invalidate existing assignments.
+      security: [ { sanctumSession: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryInput' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminCategoryResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Admin Categories]
+      operationId: adminDeleteCategory
+      summary: Delete a category
+      description: Rejected with 409 while it is assigned to any place or article.
+      security: [ { sanctumSession: [] } ]
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- Admin: Sources
+  /api/v1/admin/sources:
+    get:
+      tags: [Admin Sources]
+      operationId: adminListSources
+      summary: List sources
+      security: [ { sanctumSession: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/AdminSearch'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Paginated sources
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/AdminSource' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [Admin Sources]
+      operationId: adminCreateSource
+      summary: Create a source
+      security: [ { sanctumSession: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SourceInput' }
+      responses:
+        '201': { $ref: '#/components/responses/AdminSourceResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/admin/sources/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put:
+      tags: [Admin Sources]
+      operationId: adminUpdateSource
+      summary: Update a source
+      security: [ { sanctumSession: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SourceInput' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminSourceResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Admin Sources]
+      operationId: adminDeleteSource
+      summary: Delete a source
+      description: Rejected with 409 while it is attached to any article.
+      security: [ { sanctumSession: [] } ]
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- Admin: Media
+  /api/v1/admin/media:
+    get:
+      tags: [Admin Media]
+      operationId: adminListMedia
+      summary: List media
+      security: [ { sanctumSession: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Paginated media
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/AdminMedia' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [Admin Media]
+      operationId: adminUploadMedia
+      summary: Upload an image
+      description: Accepts JPEG, PNG or WebP up to 5 MB; MIME type is checked from file content.
+      security: [ { sanctumSession: [] } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                alt_text: { type: string, maxLength: 255 }
+                credit: { type: string, maxLength: 255 }
+                license: { type: string, maxLength: 255 }
+                source_url: { type: string, format: uri, maxLength: 2048 }
+      responses:
+        '201': { $ref: '#/components/responses/AdminMediaResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '413': { description: File too large }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/admin/media/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put:
+      tags: [Admin Media]
+      operationId: adminUpdateMedia
+      summary: Update media metadata
+      security: [ { sanctumSession: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MediaMetadataInput' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminMediaResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Admin Media]
+      operationId: adminDeleteMedia
+      summary: Delete media and its file
+      description: Rejected with 409 while referenced as a cover or in article_media.
+      security: [ { sanctumSession: [] } ]
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+components:
+  securitySchemes:
+    sanctumSession:
+      type: apiKey
+      in: cookie
+      name: atlas_session
+      description: Laravel Sanctum SPA session cookie; state-changing requests also send X-XSRF-TOKEN.
+
+  parameters:
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema: { type: string, maxLength: 255 }
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PerPage:
+      name: per_page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 12 }
+    CategoryFilter:
+      name: category
+      in: query
+      description: Category slug
+      schema: { type: string }
+    StatusFilter:
+      name: status
+      in: query
+      schema: { $ref: '#/components/schemas/PublishStatus' }
+    AdminSearch:
+      name: q
+      in: query
+      description: Substring match on name/title
+      schema: { type: string, maxLength: 100 }
+
+  responses:
+    NotFound:
+      description: Resource not found, not published, or soft-deleted
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Not Found }
+    Unauthenticated:
+      description: Missing or expired admin session
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Unauthenticated. }
+    ValidationError:
+      description: Invalid input
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ValidationErrorBody' }
+          example:
+            message: The given data was invalid.
+            errors:
+              article_type: [This place already has an overview.]
+    Conflict:
+      description: Operation blocked by existing references
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: This media is still in use. }
+    TooManyRequests:
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ServiceUnavailable:
+      description: Database unreachable
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    PlaceSummaryPage:
+      description: Paginated place summaries
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/PaginatedEnvelope'
+              - type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PlaceSummary' }
+    AdminPlaceResponse:
+      description: Place
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/AdminPlace' }
+    AdminArticleResponse:
+      description: Article
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/AdminArticle' }
+    AdminCategoryResponse:
+      description: Category
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/AdminCategory' }
+    AdminSourceResponse:
+      description: Source
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/AdminSource' }
+    AdminMediaResponse:
+      description: Media
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/AdminMedia' }
+
+  schemas:
+    # ------------------------------------------------------------ Shared
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    ValidationErrorBody:
+      type: object
+      required: [message, errors]
+      properties:
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+    PaginatedEnvelope:
+      type: object
+      required: [data, meta, links]
+      properties:
+        data:
+          type: array
+          items: {}
+        meta:
+          type: object
+          required: [current_page, per_page, last_page, total]
+          properties:
+            current_page: { type: integer }
+            per_page: { type: integer }
+            last_page: { type: integer }
+            total: { type: integer }
+        links:
+          type: object
+          properties:
+            first: { type: string, nullable: true }
+            last: { type: string, nullable: true }
+            prev: { type: string, nullable: true }
+            next: { type: string, nullable: true }
+    PublishStatus:
+      type: string
+      enum: [draft, published]
+    ArticleType:
+      type: string
+      enum: [overview, detail]
+    Coordinates:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        longitude: { type: number, format: double, minimum: -180, maximum: 180 }
+
+    # ------------------------------------------------------------ Public resources
+    Region:
+      type: object
+      required: [slug, name, level, center, default_zoom, parent_slug]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        level: { type: string, enum: [country, province, district] }
+        parent_slug: { type: string, nullable: true }
+        center: { $ref: '#/components/schemas/Coordinates' }
+        default_zoom: { type: integer, minimum: 0, maximum: 19 }
+    RegionRef:
+      type: object
+      required: [slug, name]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+    CategoryRef:
+      type: object
+      required: [slug, name]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+    Category:
+      type: object
+      required: [slug, name, applies_to]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        applies_to: { type: string, enum: [place, article, both] }
+    Image:
+      type: object
+      required: [url, alt_text, credit, license]
+      properties:
+        url: { type: string, format: uri }
+        alt_text: { type: string, nullable: true }
+        width: { type: integer, nullable: true }
+        height: { type: integer, nullable: true }
+        credit: { type: string }
+        license: { type: string }
+        source_url: { type: string, format: uri, nullable: true }
+    PlaceSummary:
+      description: Minimal fields for map markers and the explore list
+      type: object
+      required: [slug, name, short_description, coordinates, cover, categories]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        short_description: { type: string }
+        coordinates: { $ref: '#/components/schemas/Coordinates' }
+        cover:
+          type: object
+          allOf: [ { $ref: '#/components/schemas/Image' } ]
+          nullable: true
+        categories:
+          type: array
+          items: { $ref: '#/components/schemas/CategoryRef' }
+    PlaceDetail:
+      allOf:
+        - $ref: '#/components/schemas/PlaceSummary'
+        - type: object
+          required: [address, region, published_at, overview_slug]
+          properties:
+            address: { type: string, nullable: true }
+            region: { $ref: '#/components/schemas/RegionRef' }
+            published_at: { type: string, format: date-time }
+            overview_slug:
+              type: string
+              nullable: true
+              description: Slug of the published overview article, if any
+    ArticleSummary:
+      type: object
+      required: [slug, title, article_type, excerpt, cover, published_at]
+      properties:
+        slug: { type: string }
+        title: { type: string }
+        article_type: { $ref: '#/components/schemas/ArticleType' }
+        excerpt: { type: string }
+        cover:
+          type: object
+          allOf: [ { $ref: '#/components/schemas/Image' } ]
+          nullable: true
+        published_at: { type: string, format: date-time }
+    ArticleMedia:
+      allOf:
+        - $ref: '#/components/schemas/Image'
+        - type: object
+          required: [role, position]
+          properties:
+            role: { type: string, enum: [gallery, inline] }
+            position: { type: integer, minimum: 0 }
+            caption: { type: string, nullable: true }
+    ArticleDetail:
+      allOf:
+        - $ref: '#/components/schemas/ArticleSummary'
+        - type: object
+          required: [content, place, categories, sources, media]
+          properties:
+            content:
+              type: string
+              description: Markdown; the frontend renders it without raw HTML
+            place:
+              type: object
+              required: [slug, name]
+              properties:
+                slug: { type: string }
+                name: { type: string }
+            categories:
+              type: array
+              items: { $ref: '#/components/schemas/CategoryRef' }
+            sources:
+              type: array
+              items: { $ref: '#/components/schemas/Source' }
+            media:
+              type: array
+              items: { $ref: '#/components/schemas/ArticleMedia' }
+    Source:
+      type: object
+      required: [title, source_type]
+      properties:
+        title: { type: string }
+        source_type: { type: string, enum: [website, book, article, journal, other] }
+        url: { type: string, format: uri, nullable: true }
+        publisher: { type: string, nullable: true }
+        published_at: { type: string, format: date, nullable: true }
+    SearchResult:
+      type: object
+      required: [type, slug, title, snippet]
+      properties:
+        type: { type: string, enum: [place, article] }
+        slug: { type: string }
+        title: { type: string }
+        snippet: { type: string, description: Plain-text excerpt around the match }
+        place_slug:
+          type: string
+          nullable: true
+          description: For articles, the slug of the parent place
+
+    # ------------------------------------------------------------ Admin resources
+    AdminUser:
+      type: object
+      required: [id, name, email]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        email: { type: string, format: email }
+    AuditFields:
+      type: object
+      required: [created_at, updated_at]
+      properties:
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AdminPlace:
+      allOf:
+        - $ref: '#/components/schemas/AuditFields'
+        - type: object
+          required: [id, region_id, name, slug, short_description, latitude, longitude, status, category_ids]
+          properties:
+            id: { type: integer, format: int64 }
+            region_id: { type: integer, format: int64 }
+            cover_media_id: { type: integer, format: int64, nullable: true }
+            name: { type: string }
+            slug: { type: string }
+            short_description: { type: string }
+            address: { type: string, nullable: true }
+            latitude: { type: number, format: double }
+            longitude: { type: number, format: double }
+            status: { $ref: '#/components/schemas/PublishStatus' }
+            published_at: { type: string, format: date-time, nullable: true }
+            category_ids:
+              type: array
+              items: { type: integer, format: int64 }
+    PlaceInput:
+      type: object
+      required: [region_id, name, slug, short_description, latitude, longitude]
+      properties:
+        region_id: { type: integer, format: int64 }
+        cover_media_id: { type: integer, format: int64, nullable: true }
+        name: { type: string, maxLength: 255 }
+        slug: { type: string, maxLength: 255, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' }
+        short_description: { type: string, maxLength: 255 }
+        address: { type: string, maxLength: 255, nullable: true }
+        latitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        longitude: { type: number, format: double, minimum: -180, maximum: 180 }
+        category_ids:
+          type: array
+          description: Categories must apply to place or both
+          items: { type: integer, format: int64 }
+    AdminArticle:
+      allOf:
+        - $ref: '#/components/schemas/AuditFields'
+        - type: object
+          required: [id, place_id, title, slug, article_type, status, category_ids, source_ids, media]
+          properties:
+            id: { type: integer, format: int64 }
+            place_id: { type: integer, format: int64 }
+            cover_media_id: { type: integer, format: int64, nullable: true }
+            title: { type: string }
+            slug: { type: string }
+            article_type: { $ref: '#/components/schemas/ArticleType' }
+            excerpt: { type: string, nullable: true }
+            content: { type: string, nullable: true }
+            status: { $ref: '#/components/schemas/PublishStatus' }
+            published_at: { type: string, format: date-time, nullable: true }
+            category_ids:
+              type: array
+              items: { type: integer, format: int64 }
+            source_ids:
+              type: array
+              items: { type: integer, format: int64 }
+            media:
+              type: array
+              items: { $ref: '#/components/schemas/ArticleMediaInput' }
+    ArticleMediaInput:
+      type: object
+      required: [media_id]
+      properties:
+        media_id: { type: integer, format: int64 }
+        role: { type: string, enum: [gallery, inline], default: gallery }
+        position: { type: integer, minimum: 0, default: 0 }
+        caption: { type: string, maxLength: 255, nullable: true }
+    ArticleInput:
+      type: object
+      required: [place_id, title, slug, article_type]
+      properties:
+        place_id: { type: integer, format: int64 }
+        cover_media_id: { type: integer, format: int64, nullable: true }
+        title: { type: string, maxLength: 255 }
+        slug: { type: string, maxLength: 255, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' }
+        article_type: { $ref: '#/components/schemas/ArticleType' }
+        excerpt: { type: string, maxLength: 255, nullable: true }
+        content: { type: string, nullable: true, description: Markdown }
+        category_ids:
+          type: array
+          description: Categories must apply to article or both
+          items: { type: integer, format: int64 }
+        source_ids:
+          type: array
+          items: { type: integer, format: int64 }
+        media:
+          type: array
+          description: Replaces the full article_media set
+          items: { $ref: '#/components/schemas/ArticleMediaInput' }
+    AdminCategory:
+      allOf:
+        - $ref: '#/components/schemas/AuditFields'
+        - $ref: '#/components/schemas/Category'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer, format: int64 }
+    CategoryInput:
+      type: object
+      required: [name, slug, applies_to]
+      properties:
+        name: { type: string, maxLength: 255 }
+        slug: { type: string, maxLength: 255, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' }
+        applies_to: { type: string, enum: [place, article, both] }
+    AdminSource:
+      allOf:
+        - $ref: '#/components/schemas/AuditFields'
+        - $ref: '#/components/schemas/Source'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer, format: int64 }
+    SourceInput:
+      type: object
+      required: [title, source_type]
+      properties:
+        title: { type: string, maxLength: 255 }
+        source_type: { type: string, enum: [website, book, article, journal, other] }
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+          nullable: true
+          description: Required when source_type is website
+        publisher: { type: string, maxLength: 255, nullable: true }
+        published_at: { type: string, format: date, nullable: true }
+    AdminMedia:
+      allOf:
+        - $ref: '#/components/schemas/AuditFields'
+        - type: object
+          required: [id, url, original_name, mime_type, size]
+          properties:
+            id: { type: integer, format: int64 }
+            url: { type: string, format: uri }
+            original_name: { type: string }
+            mime_type: { type: string, enum: [image/jpeg, image/png, image/webp] }
+            size: { type: integer, description: Bytes }
+            width: { type: integer, nullable: true }
+            height: { type: integer, nullable: true }
+            alt_text: { type: string, nullable: true }
+            credit: { type: string, nullable: true }
+            license: { type: string, nullable: true }
+            source_url: { type: string, format: uri, nullable: true }
+    MediaMetadataInput:
+      type: object
+      properties:
+        alt_text: { type: string, maxLength: 255, nullable: true }
+        credit: { type: string, maxLength: 255, nullable: true }
+        license: { type: string, maxLength: 255, nullable: true }
+        source_url: { type: string, format: uri, maxLength: 2048, nullable: true }
