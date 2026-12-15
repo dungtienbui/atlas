@@ -75,6 +75,8 @@ interface PaginationProps {
   lastPage: number
   disabled: boolean
   onPageChange: (page: number) => void
+  /** Button shown with the empty state, such as "Về TP. Hồ Chí Minh" (UI Spec §5). */
+  emptyAction?: { label: string; onClick: () => void }
 }
 
 function Pagination({ page, lastPage, disabled, onPageChange }: PaginationProps) {
@@ -115,6 +117,8 @@ export interface PlaceListProps {
   onSelect: (slug: string) => void
   onRetry: () => void
   onPageChange: (page: number) => void
+  /** Button shown with the empty state, such as "Về TP. Hồ Chí Minh" (UI Spec §5). */
+  emptyAction?: { label: string; onClick: () => void }
 }
 
 /** Explore list with loading, empty and error states (UI Specification 1.0, §4.1 and §5). */
@@ -129,6 +133,7 @@ export function PlaceList({
   onSelect,
   onRetry,
   onPageChange,
+  emptyAction,
 }: PlaceListProps) {
   const listRef = useRef<HTMLUListElement>(null)
 
@@ -169,7 +174,20 @@ export function PlaceList({
   }
 
   if (!places || places.length === 0) {
-    return <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-700">Chưa có địa điểm trong vùng này.</p>
+    return (
+      <div className="flex flex-col items-start gap-2 rounded-xl bg-slate-100 p-3">
+        <p className="text-sm text-slate-700">Chưa có địa điểm trong vùng này.</p>
+        {emptyAction && (
+          <button
+            type="button"
+            onClick={emptyAction.onClick}
+            className="min-h-11 rounded-md bg-emerald-800 px-4 text-sm font-medium text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+          >
+            {emptyAction.label}
+          </button>
+        )}
+      </div>
+    )
   }
 
   return (

@@ -9,3 +9,17 @@
   outline: 2px solid var(--color-emerald-800);
   outline-offset: 2px;
 }
+
+/* Region labels on the Vietnam view (features/regions/RegionMarkers.tsx). */
+.atlas-region-marker {
+  overflow: visible;
+}
+
+.atlas-region-marker:focus-visible {
+  outline: none;
+}
+
+.atlas-region-marker:focus-visible > span {
+  outline: 2px solid var(--color-emerald-800);
+  outline-offset: 2px;
+}
