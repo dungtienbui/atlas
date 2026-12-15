@@ -121,6 +121,23 @@ export function listPlaces(params: ListPlacesParams, signal?: AbortSignal): Prom
   return apiGet<Paginated<PlaceSummary>>(`/places${buildPlacesQuery(params)}`, { signal })
 }
 
+/** OpenAPI schema `Category`. */
+export interface Category extends CategoryRef {
+  applies_to: 'place' | 'article' | 'both'
+}
+
+/**
+ * GET /api/v1/categories (OpenAPI operationId `listCategories`), not paginated.
+ * `appliesTo: 'place'` also returns categories that apply to both.
+ */
+export function listCategories(
+  params: { appliesTo?: 'place' | 'article' } = {},
+  signal?: AbortSignal,
+): Promise<{ data: Category[] }> {
+  const query = params.appliesTo ? `?applies_to=${params.appliesTo}` : ''
+  return apiGet<{ data: Category[] }>(`/categories${query}`, { signal })
+}
+
 /** OpenAPI schema `Region`. */
 export interface Region {
   slug: string

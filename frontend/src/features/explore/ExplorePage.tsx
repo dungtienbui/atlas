@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
 import { isPlainLeftClick } from '../../app/navigation'
-import { ApiError, getRegion, listPlaces, listRegionChildren } from '../../lib/api'
+import { ApiError, getRegion, listCategories, listPlaces, listRegionChildren } from '../../lib/api'
 import { MapView } from '../map/MapView'
 import { ViewportTracker } from '../map/ViewportTracker'
 import { DEFAULT_SHEET_LEVEL, SHEET_LEVEL_LABEL, nextSheetLevel, type SheetLevel } from '../places/bottomSheet'
+import { CategoryChips } from '../places/CategoryChips'
 import { PlaceList } from '../places/PlaceList'
 import { PlaceMarkers } from '../places/PlaceMarkers'
 import {
@@ -26,7 +27,8 @@ import { SearchBox } from '../search/SearchBox'
 const SHEET_HEIGHT_CLASS: Record<SheetLevel, string> = {
   collapsed: 'h-28',
   half: 'h-1/2',
-  full: 'h-[calc(100%-1rem)]',
+  // Leaves the floating search header visible.
+  full: 'h-[calc(100%-4.5rem)]',
 }
 
 const COUNTRY_VIEW: RegionView = { kind: 'country' }
@@ -34,6 +36,8 @@ const COUNTRY_VIEW: RegionView = { kind: 'country' }
 interface ListState {
   /** Visible map area, "south,west,north,east"; null until the map has settled. */
   bbox: string | null
+  /** Category slug of the selected chip; null for "Tất cả". */
+  category: string | null
   page: number
 }
 
@@ -44,8 +48,10 @@ export interface ExplorePageProps {
 }
 
 /**
- * Explore page, layout B (UI Specification 1.0, §3.1, §4.1, §4.2): full-screen
- * map with a floating panel on desktop and a bottom sheet on mobile.
+ * Explore page, layout B (UI Specification 1.0, §3.1, §4.1, §4.2; canvas
+ * "Layout desktop B"): full-screen map with a floating 400px panel holding the
+ * logo, search, region, category chips and list on desktop; a floating search
+ * header and a bottom sheet on mobile.
  *
  * - `/` shows Vietnam with clickable region labels; `/explore/:regionSlug`
  *   moves the map to the region's center and default zoom (Work Item 00027, AC02).
@@ -54,7 +60,7 @@ export interface ExplorePageProps {
  * - Markers and the list share one selected place (Work Item 00017).
  */
 export function ExplorePage({ regionSlug, navigate }: ExplorePageProps) {
-  const [list, setList] = useState<ListState>({ bbox: null, page: 1 })
+  const [list, setList] = useState<ListState>({ bbox: null, category: null, page: 1 })
   const [sheetLevel, setSheetLevel] = useState<SheetLevel>(DEFAULT_SHEET_LEVEL)
   const [mapReady, setMapReady] = useState(false)
   const [refocusToken, setRefocusToken] = useState(0)
@@ -73,8 +79,16 @@ export function ExplorePage({ regionSlug, navigate }: ExplorePageProps) {
     queryFn: ({ signal }) => listRegionChildren(COUNTRY_REGION_SLUG, { perPage: REGIONS_PER_PAGE }, signal),
   })
 
+  const categoriesQuery = useQuery({
+    queryKey: ['categories', { appliesTo: 'place' }],
+    queryFn: ({ signal }) => listCategories({ appliesTo: 'place' }, signal),
+    staleTime: 5 * 60 * 1000,
+  })
+
   const region = regionSlug === null ? undefined : regionQuery.data?.data
   const regionName = region?.name ?? (regionSlug === DEFAULT_REGION_SLUG ? DEFAULT_REGION_NAME : undefined)
+
+  const headingName = regionSlug === null ? COUNTRY_REGION_NAME : (regionName ?? '…')
 
   const view = useMemo<RegionView | null>(() => {
     if (regionSlug === null) return COUNTRY_VIEW
@@ -84,6 +98,7 @@ export function ExplorePage({ regionSlug, navigate }: ExplorePageProps) {
   const placesParams = {
     region: regionSlug ?? undefined,
     bbox: list.bbox ?? undefined,
+    category: list.category ?? undefined,
     page: list.page,
     perPage: PLACES_PER_PAGE,
   }
@@ -103,12 +118,16 @@ export function ExplorePage({ regionSlug, navigate }: ExplorePageProps) {
     (bbox: string) => {
       // Ignore the map until it shows the route's region, so the first list is for that region.
       if (!mapReady) return
-      setList((state) => (state.bbox === bbox ? state : { bbox, page: 1 }))
+      setList((state) => (state.bbox === bbox ? state : { ...state, bbox, page: 1 }))
     },
     [mapReady],
   )
 
   const setPage = useCallback((page: number) => setList((state) => ({ ...state, page })), [])
+  const setCategory = useCallback(
+    (category: string | null) => setList((state) => (state.category === category ? state : { ...state, category, page: 1 })),
+    [],
+  )
 
   const goToRegion = useCallback(
     (slug: string | null) => {
@@ -147,66 +166,72 @@ export function ExplorePage({ regionSlug, navigate }: ExplorePageProps) {
   const viewportCountLabel = meta ? `${meta.total} địa điểm trong vùng bản đồ đang xem` : 'Địa điểm'
 
   return (
-    <div className="flex h-dvh flex-col bg-slate-50">
-      <header className="z-[1100] flex h-16 shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-4 lg:px-6">
-        <h1 className="shrink-0 text-xl font-bold tracking-tight text-slate-900">Atlas</h1>
-        <SearchBox className="w-full max-w-md" />
+    <div className="relative h-dvh overflow-hidden bg-surface-sunken">
+      <MapView onResetView={handleResetView}>
+        <RegionViewport view={view} refocusToken={refocusToken} sheetLevel={sheetLevel} onReady={handleMapReady} />
+        <ViewportTracker onChange={handleViewportChange} />
+        {regionSlug === null && regionsQuery.data && (
+          <RegionMarkers regions={regionsQuery.data.data} onSelect={goToRegion} />
+        )}
+        {places && (
+          <PlaceMarkers places={places} selection={selection} sheetLevel={sheetLevel} onSelect={selectFromMarker} />
+        )}
+      </MapView>
+
+      {/* Mobile: logo and search float over the map (UI Spec §4.2). */}
+      <header className="absolute inset-x-3 top-3 z-[1000] flex items-center gap-2 lg:hidden">
+        <span className="flex h-11 shrink-0 items-center rounded-[10px] bg-surface-raised px-3 text-lg font-extrabold text-primary shadow-float">
+          Atlas
+        </span>
+        <SearchBox floating className="flex-1" />
       </header>
 
-      <main className="relative min-h-0 flex-1">
-        <MapView onResetView={handleResetView}>
-          <RegionViewport view={view} refocusToken={refocusToken} sheetLevel={sheetLevel} onReady={handleMapReady} />
-          <ViewportTracker onChange={handleViewportChange} />
-          {regionSlug === null && regionsQuery.data && (
-            <RegionMarkers regions={regionsQuery.data.data} onSelect={goToRegion} />
-          )}
-          {places && (
-            <PlaceMarkers
-              places={places}
-              selection={selection}
-              sheetLevel={sheetLevel}
-              onSelect={selectFromMarker}
-            />
-          )}
-        </MapView>
-
-        <aside
-          aria-label="Khám phá"
-          className={`absolute inset-x-0 bottom-0 z-[1000] flex flex-col rounded-t-2xl bg-white shadow-lg transition-[height] duration-200 lg:inset-x-auto lg:top-4 lg:bottom-4 lg:left-4 lg:h-auto lg:w-[400px] lg:rounded-2xl ${SHEET_HEIGHT_CLASS[sheetLevel]}`}
+      <aside
+        aria-label="Khám phá"
+        className={`absolute inset-x-0 bottom-0 z-[1000] flex flex-col rounded-t-2xl bg-surface-raised shadow-float transition-[height] duration-200 lg:inset-x-auto lg:top-6 lg:bottom-6 lg:left-6 lg:h-auto lg:w-[400px] lg:rounded-2xl ${SHEET_HEIGHT_CLASS[sheetLevel]}`}
+      >
+        <button
+          type="button"
+          onClick={() => setSheetLevel(nextSheetLevel)}
+          aria-label={`${countLabel}. ${SHEET_LEVEL_LABEL[sheetLevel]}`}
+          className="flex min-h-11 shrink-0 flex-col items-center gap-2 rounded-t-2xl px-4 pt-2 pb-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary lg:hidden"
         >
-          <button
-            type="button"
-            onClick={() => setSheetLevel(nextSheetLevel)}
-            aria-label={`${countLabel}. ${SHEET_LEVEL_LABEL[sheetLevel]}`}
-            className="flex min-h-11 shrink-0 flex-col items-center gap-2 rounded-t-2xl px-4 pt-2 pb-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-800 lg:hidden"
-          >
-            <span className="h-1 w-10 rounded-full bg-slate-300" aria-hidden="true" />
-            <span className="text-sm font-semibold text-slate-900">{countLabel}</span>
-          </button>
+          <span className="h-1 w-10 rounded-full bg-line-strong" aria-hidden="true" />
+          <span className="text-sm font-semibold text-ink">{countLabel}</span>
+        </button>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4 lg:pt-4">
-            <div className="flex flex-col gap-2">
-              <nav aria-label="Khu vực đang xem" className="text-sm text-slate-600">
-                {regionSlug === null ? (
-                  <span aria-current="page">{COUNTRY_REGION_NAME}</span>
-                ) : (
-                  <>
-                    <a
-                      href={explorePath(null)}
-                      onClick={(event) => {
-                        if (!isPlainLeftClick(event)) return
-                        event.preventDefault()
-                        goToRegion(null)
-                      }}
-                      className="rounded underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
-                    >
-                      {COUNTRY_REGION_NAME}
-                    </a>
-                    {' › '}
-                    <span aria-current="page">{regionName ?? '…'}</span>
-                  </>
-                )}
-              </nav>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:overflow-visible">
+          <div className="flex shrink-0 flex-col gap-3.5 border-b border-line px-4 pb-4 lg:px-5 lg:pt-5">
+            <div className="hidden flex-col gap-3.5 lg:flex">
+              <p className="m-0 text-[22px] leading-7 font-extrabold text-primary">Atlas</p>
+              <SearchBox />
+            </div>
+
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <nav aria-label="Khu vực đang xem" className="text-[13px] text-ink-muted">
+                  {regionSlug === null ? (
+                    <span aria-current="page">{COUNTRY_REGION_NAME}</span>
+                  ) : (
+                    <>
+                      <a
+                        href={explorePath(null)}
+                        onClick={(event) => {
+                          if (!isPlainLeftClick(event)) return
+                          event.preventDefault()
+                          goToRegion(null)
+                        }}
+                        className="rounded underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        {COUNTRY_REGION_NAME}
+                      </a>
+                      {' › '}
+                      <span aria-current="page">{regionName ?? '…'}</span>
+                    </>
+                  )}
+                </nav>
+                <h1 className="m-0 text-2xl leading-8 font-bold text-ink">Khám phá {headingName}</h1>
+              </div>
               <RegionPicker
                 currentSlug={regionSlug}
                 regions={regionsQuery.data?.data}
@@ -215,14 +240,23 @@ export function ExplorePage({ regionSlug, navigate }: ExplorePageProps) {
                 onRetry={() => void regionsQuery.refetch()}
                 onSelect={goToRegion}
               />
-              {!regionNotFound && (
-                <p className="hidden text-sm font-semibold text-slate-900 lg:block">{viewportCountLabel}</p>
-              )}
             </div>
 
+            <CategoryChips
+              categories={categoriesQuery.data?.data}
+              selected={list.category}
+              onSelect={setCategory}
+            />
+          </div>
+
+          <div className="flex flex-col gap-2 p-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            {!regionNotFound && (
+              <p className="m-0 hidden px-1 text-sm font-semibold text-ink lg:block">{viewportCountLabel}</p>
+            )}
+
             {regionNotFound ? (
-              <div role="alert" className="flex flex-col items-start gap-2 rounded-xl bg-red-50 p-3">
-                <p className="text-sm text-red-800">
+              <div role="alert" className="flex flex-col items-start gap-2 rounded-[10px] bg-danger-tint p-3">
+                <p className="text-sm text-danger">
                   {regionQuery.error instanceof ApiError && regionQuery.error.status === 404
                     ? 'Không tìm thấy khu vực này.'
                     : `Không tải được khu vực. ${regionQuery.error?.message ?? ''}`}
@@ -231,14 +265,14 @@ export function ExplorePage({ regionSlug, navigate }: ExplorePageProps) {
                   <button
                     type="button"
                     onClick={() => void regionQuery.refetch()}
-                    className="min-h-11 rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                    className="min-h-11 rounded-[10px] border border-line-strong bg-surface-raised px-4 text-sm font-semibold text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     Thử lại
                   </button>
                   <button
                     type="button"
                     onClick={() => goToRegion(null)}
-                    className="min-h-11 rounded-md bg-emerald-800 px-4 text-sm font-medium text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                    className="min-h-11 rounded-[10px] bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     Về toàn Việt Nam
                   </button>
@@ -256,12 +290,16 @@ export function ExplorePage({ regionSlug, navigate }: ExplorePageProps) {
                 onSelect={selectFromList}
                 onRetry={() => void placesQuery.refetch()}
                 onPageChange={setPage}
-                emptyAction={{ label: `Về ${DEFAULT_REGION_NAME}`, onClick: () => goToRegion(DEFAULT_REGION_SLUG) }}
+                emptyAction={
+                  list.category !== null
+                    ? { label: 'Xem tất cả danh mục', onClick: () => setCategory(null) }
+                    : { label: `Về ${DEFAULT_REGION_NAME}`, onClick: () => goToRegion(DEFAULT_REGION_SLUG) }
+                }
               />
             )}
           </div>
-        </aside>
-      </main>
+        </div>
+      </aside>
     </div>
   )
 }

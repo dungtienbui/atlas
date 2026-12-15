@@ -113,3 +113,26 @@ describe('buildPlacesQuery', () => {
     )
   })
 })
+
+describe('listCategories', () => {
+  it('calls GET /categories with the applies_to filter', async () => {
+    const { listCategories } = await loadApi()
+    const body = { data: [{ slug: 'cho', name: 'Chợ', applies_to: 'place' }] }
+    fetchMock.mockResolvedValue(jsonResponse(200, body))
+
+    await expect(listCategories({ appliesTo: 'place' })).resolves.toEqual(body)
+
+    const [url] = fetchMock.mock.calls[0]
+    expect(url).toBe('http://api.test/api/v1/categories?applies_to=place')
+  })
+
+  it('calls GET /categories without a query when no filter is given', async () => {
+    const { listCategories } = await loadApi()
+    fetchMock.mockResolvedValue(jsonResponse(200, { data: [] }))
+
+    await listCategories()
+
+    const [url] = fetchMock.mock.calls[0]
+    expect(url).toBe('http://api.test/api/v1/categories')
+  })
+})

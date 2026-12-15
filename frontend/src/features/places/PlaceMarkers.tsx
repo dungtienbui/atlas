@@ -1,5 +1,5 @@
 import { divIcon, latLngBounds, type Marker as LeafletMarker } from 'leaflet'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Marker, Popup, useMap } from 'react-leaflet'
 import { AppLink } from '../../app/AppLink'
 import { placePath } from '../../app/routes'
@@ -26,6 +26,41 @@ function createIcon(selected: boolean) {
   })
 }
 
+/** Quick view of the selected place over the map (layout B): image, kicker, name, short description. */
+function QuickView({ place }: { place: PlaceSummary }) {
+  const [imageFailed, setImageFailed] = useState(false)
+  const category = place.categories[0]?.name
+  const cover = place.cover
+
+  return (
+    <div className="flex gap-3.5">
+      {cover && !imageFailed ? (
+        <img
+          src={cover.url}
+          alt={cover.alt_text ?? ''}
+          onError={() => setImageFailed(true)}
+          className="size-24 shrink-0 rounded-[10px] bg-surface-sunken object-cover"
+        />
+      ) : (
+        <div className="size-24 shrink-0 rounded-[10px] bg-surface-sunken" aria-hidden="true" />
+      )}
+      <div className="flex min-w-0 flex-col gap-1 pr-4">
+        {category && (
+          <p className="m-0! text-xs font-bold tracking-[0.08em] text-accent-ink uppercase">{category}</p>
+        )}
+        <p className="m-0! text-lg leading-6 font-bold text-ink">{place.name}</p>
+        <p className="m-0! line-clamp-2 text-[13px] leading-[1.4] text-ink-muted">{place.short_description}</p>
+        <AppLink
+          href={placePath(place.slug)}
+          className="mt-1 self-start rounded text-sm font-semibold text-primary! underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          Mở chi tiết →
+        </AppLink>
+      </div>
+    </div>
+  )
+}
+
 interface PlaceMarkerProps {
   place: PlaceSummary
   selected: boolean
@@ -34,8 +69,6 @@ interface PlaceMarkerProps {
 
 function PlaceMarker({ place, selected, onSelect }: PlaceMarkerProps) {
   const ref = useRef<LeafletMarker>(null)
-  const category = place.categories[0]?.name
-
   useEffect(() => {
     // Leaflet makes the marker a focusable role="button"; give it a spoken name and state.
     const element = ref.current?.getElement()
@@ -60,19 +93,8 @@ function PlaceMarker({ place, selected, onSelect }: PlaceMarkerProps) {
       zIndexOffset={selected ? 1000 : 0}
       eventHandlers={eventHandlers}
     >
-      <Popup autoPan={false}>
-        <div className="min-w-40">
-          {category && (
-            <p className="m-0 text-xs font-semibold tracking-wide text-emerald-800 uppercase">{category}</p>
-          )}
-          <p className="m-0 text-sm font-semibold text-slate-900">{place.name}</p>
-          <AppLink
-            href={placePath(place.slug)}
-            className="mt-1 inline-block rounded text-sm font-medium text-emerald-800 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
-          >
-            Xem chi tiết →
-          </AppLink>
-        </div>
+      <Popup autoPan={false} className="atlas-popup" minWidth={280} maxWidth={360}>
+        <QuickView place={place} />
       </Popup>
     </Marker>
   )

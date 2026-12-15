@@ -10,7 +10,7 @@ function PlaceThumbnail({ place }: { place: PlaceSummary }) {
   const cover = place.cover
 
   if (!cover || failed) {
-    return <div className="size-16 shrink-0 rounded-lg bg-slate-200" aria-hidden="true" />
+    return <div className="h-[60px] w-[72px] shrink-0 rounded-[6px] bg-surface-sunken" aria-hidden="true" />
   }
 
   return (
@@ -19,7 +19,7 @@ function PlaceThumbnail({ place }: { place: PlaceSummary }) {
       alt={cover.alt_text ?? ''}
       loading="lazy"
       onError={() => setFailed(true)}
-      className="size-16 shrink-0 rounded-lg bg-slate-200 object-cover"
+      className="h-[60px] w-[72px] shrink-0 rounded-[6px] bg-surface-sunken object-cover"
     />
   )
 }
@@ -39,17 +39,19 @@ function PlaceCard({ place, selected, onSelect }: PlaceCardProps) {
       data-place-slug={place.slug}
       aria-current={selected ? 'true' : undefined}
       onClick={() => onSelect(place.slug)}
-      className={`flex min-h-11 w-full items-center gap-3 rounded-xl border-2 p-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 ${
-        selected ? 'border-emerald-800 bg-emerald-50' : 'border-transparent bg-white hover:bg-slate-50'
+      className={`flex min-h-11 w-full items-center gap-3 rounded-[10px] border p-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+        selected
+          ? 'border-primary bg-primary-tint shadow-[inset_0_0_0_1px_var(--color-primary)]'
+          : 'border-line bg-surface-raised hover:bg-surface'
       }`}
     >
       <PlaceThumbnail place={place} />
-      <span className="flex min-w-0 flex-col">
+      <span className="flex min-w-0 flex-col gap-0.5">
         {category && (
-          <span className="text-xs font-semibold tracking-wide text-emerald-800 uppercase">{category}</span>
+          <span className="truncate text-xs font-bold tracking-[0.08em] text-accent-ink uppercase">{category}</span>
         )}
-        <span className="truncate text-sm font-semibold text-slate-900">{place.name}</span>
-        <span className="truncate text-sm text-slate-600">{place.short_description}</span>
+        <span className="truncate text-base font-semibold text-ink">{place.name}</span>
+        <span className="truncate text-[13px] text-ink-muted">{place.short_description}</span>
       </span>
     </button>
   )
@@ -60,11 +62,11 @@ function SkeletonCards() {
     <ul aria-hidden="true" className="flex flex-col gap-2">
       {Array.from({ length: 4 }, (_, i) => (
         <li key={i} className="flex items-center gap-3 p-2">
-          <div className="size-16 shrink-0 animate-pulse rounded-lg bg-slate-200" />
+          <div className="h-[60px] w-[72px] shrink-0 animate-pulse rounded-[6px] bg-surface-sunken" />
           <div className="flex flex-1 flex-col gap-2">
-            <div className="h-3 w-1/3 animate-pulse rounded bg-slate-200" />
-            <div className="h-4 w-2/3 animate-pulse rounded bg-slate-200" />
-            <div className="h-3 w-full animate-pulse rounded bg-slate-200" />
+            <div className="h-3 w-1/3 animate-pulse rounded bg-surface-sunken" />
+            <div className="h-4 w-2/3 animate-pulse rounded bg-surface-sunken" />
+            <div className="h-3 w-full animate-pulse rounded bg-surface-sunken" />
           </div>
         </li>
       ))}
@@ -86,14 +88,14 @@ function Pagination({ page, lastPage, disabled, onPageChange }: PaginationProps)
     return null
   }
   const buttonClass =
-    'min-h-11 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800'
+    'min-h-11 rounded-[10px] border border-line-strong bg-white px-3 text-sm font-semibold text-ink hover:bg-surface disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 
   return (
     <nav aria-label="Phân trang danh sách địa điểm" className="flex items-center justify-between gap-2 pt-2">
       <button type="button" className={buttonClass} disabled={disabled || page <= 1} onClick={() => onPageChange(page - 1)}>
         Trước
       </button>
-      <span className="text-sm text-slate-600">
+      <span className="text-sm text-ink-muted">
         Trang {page} / {lastPage}
       </span>
       <button
@@ -161,13 +163,13 @@ export function PlaceList({
 
   if (error && !places) {
     return (
-      <div role="alert" className="flex flex-col items-start gap-2 rounded-xl bg-red-50 p-3">
-        <p className="text-sm text-red-800">Không tải được danh sách địa điểm. {error.message}</p>
+      <div role="alert" className="flex flex-col items-start gap-2 rounded-[10px] bg-danger-tint p-3">
+        <p className="text-sm text-danger">Không tải được danh sách địa điểm. {error.message}</p>
         <button
           type="button"
           onClick={onRetry}
           disabled={isFetching}
-          className="min-h-11 rounded-md bg-emerald-800 px-4 text-sm font-medium text-white hover:bg-emerald-900 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+          className="min-h-11 rounded-[10px] bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           {isFetching ? 'Đang thử lại…' : 'Thử lại'}
         </button>
@@ -177,13 +179,13 @@ export function PlaceList({
 
   if (!places || places.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-2 rounded-xl bg-slate-100 p-3">
-        <p className="text-sm text-slate-700">Chưa có địa điểm trong vùng này.</p>
+      <div className="flex flex-col items-start gap-2 rounded-[10px] bg-surface p-3">
+        <p className="text-sm text-ink-soft">Chưa có địa điểm trong vùng này.</p>
         {emptyAction && (
           <button
             type="button"
             onClick={emptyAction.onClick}
-            className="min-h-11 rounded-md bg-emerald-800 px-4 text-sm font-medium text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+            className="min-h-11 rounded-[10px] bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             {emptyAction.label}
           </button>
@@ -195,26 +197,26 @@ export function PlaceList({
   return (
     <div className="flex flex-col gap-2">
       {error && (
-        <div role="alert" className="flex items-center justify-between gap-2 rounded-xl bg-red-50 p-2 text-sm text-red-800">
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-[10px] bg-danger-tint p-2 text-sm text-danger">
           <span>Không tải được trang này.</span>
           <button
             type="button"
             onClick={onRetry}
             disabled={isFetching}
-            className="min-h-11 rounded-md px-3 font-medium underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-emerald-800"
+            className="min-h-11 rounded-[10px] px-3 font-semibold underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-primary"
           >
             Thử lại
           </button>
         </div>
       )}
-      <ul ref={listRef} className="flex flex-col gap-1" aria-busy={isFetching}>
+      <ul ref={listRef} className="flex flex-col gap-2" aria-busy={isFetching}>
         {places.map((place) => (
           <li key={place.slug} className="flex flex-col">
             <PlaceCard place={place} selected={place.slug === selection.slug} onSelect={onSelect} />
             {place.slug === selection.slug && (
               <AppLink
                 href={placePath(place.slug)}
-                className="flex min-h-11 items-center self-end rounded px-2 text-sm font-medium text-emerald-800 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                className="flex min-h-11 items-center self-end rounded px-2 text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 Xem chi tiết →
               </AppLink>

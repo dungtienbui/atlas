@@ -7,8 +7,8 @@ describe('marker style', () => {
     expect(SELECTED_MARKER_SIZE).toBe(34)
     expect(markerSize(false)).toBe(22)
     expect(markerSize(true)).toBe(34)
-    expect(markerHtml(false)).toContain('bg-emerald-800')
-    expect(markerHtml(true)).toContain('bg-orange-500')
+    expect(markerHtml(false)).toContain('bg-primary')
+    expect(markerHtml(true)).toContain('bg-accent')
   })
 
   it('hides the decorative disc from assistive technology', () => {
