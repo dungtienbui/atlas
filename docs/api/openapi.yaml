@@ -262,7 +262,10 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Slug' } ]
       responses:
         '200':
-          description: Sources (not paginated)
+          description: |
+            Sources (not paginated), in citation order: sources cited in content ordered by
+            their first `[@{id}]`, then uncited sources by title. A source's citation number
+            is its 1-based index in this list.
           content:
             application/json:
               schema:
@@ -610,7 +613,8 @@ paths:
       description: |
         Requires excerpt, content, at least one source, and credit + license on every
         attached media (cover and article_media). Every `media:{media_id}` reference in
-        content must point to media attached to the article with role `inline`.
+        content must point to media attached to the article with role `inline`, and every
+        `[@{source_id}]` citation must reference a source in the article's source_ids.
         Sets published_at on first publish. The article is public only while its place
         is also published.
       security: [ { sanctumSession: [] } ]
@@ -1143,6 +1147,9 @@ components:
                 Inline images use standard Markdown image syntax with a `media:{media_id}` URL,
                 for example `![Mặt tiền Dinh Độc Lập](media:12)`. The frontend replaces each
                 reference with the matching entry in `media` (image, caption, credit, license).
+                Citations use `[@{source_id}]` or `[@{source_id}, {locator}]`, for example
+                `[@3]` or `[@3, tr. 45]`. The frontend renders each as a superscript number
+                linking to that source; numbers follow the order of `sources`.
             place:
               type: object
               required: [slug, name]
@@ -1154,14 +1161,19 @@ components:
               items: { $ref: '#/components/schemas/CategoryRef' }
             sources:
               type: array
+              description: Same order as `GET /api/v1/articles/{slug}/sources` (citation order)
               items: { $ref: '#/components/schemas/Source' }
             media:
               type: array
               items: { $ref: '#/components/schemas/ArticleMedia' }
     Source:
       type: object
-      required: [title, source_type]
+      required: [id, title, source_type]
       properties:
+        id:
+          type: integer
+          format: int64
+          description: Source id; citations in article content reference it as `[@{id}]`
         title: { type: string }
         source_type: { type: string, enum: [website, book, article, journal, other] }
         url: { type: string, format: uri, nullable: true }
@@ -1304,10 +1316,6 @@ components:
       allOf:
         - $ref: '#/components/schemas/AuditFields'
         - $ref: '#/components/schemas/Source'
-        - type: object
-          required: [id]
-          properties:
-            id: { type: integer, format: int64 }
     SourceInput:
       type: object
       required: [title, source_type]
