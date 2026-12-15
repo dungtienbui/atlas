@@ -20,12 +20,12 @@ Personal project – Map-centric discovery platform. The MVP focuses on Vietnam,
 Create a database and a user for Atlas (change the password):
 
 ```sql
-CREATE DATABASE atlas CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE atlas CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 CREATE USER 'atlas'@'localhost' IDENTIFIED BY 'change-me';
 GRANT ALL PRIVILEGES ON atlas.* TO 'atlas'@'localhost';
 ```
 
-No migrations are needed for the health check. Database migrations are added in a later work item.
+The collation `utf8mb4_0900_ai_ci` (Database Design 1.0) makes comparisons accent- and case-insensitive, so "Ben Thanh" matches "Bến Thành". `DB_COLLATION` in `backend/.env.example` uses the same value. A database created earlier with `utf8mb4_unicode_ci` can be changed with `ALTER DATABASE atlas CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;` before running the migrations.
 
 ## 2. Backend
 
@@ -35,6 +35,7 @@ composer install
 cp .env.example .env
 php artisan key:generate
 # edit .env: set DB_PASSWORD (and DB_* if different)
+php artisan migrate --seed   # create the tables and seed data
 php artisan serve            # http://localhost:8000
 ```
 
@@ -45,6 +46,20 @@ curl http://localhost:8000/api/v1/health
 # 200 {"data":{"status":"ok","database":"ok"}}
 # 503 {"message":"Database unreachable."} when MySQL is not reachable
 ```
+
+### Database schema and seed data
+
+Migrations in `backend/database/migrations` follow Database Design Specification 1.0: `regions`, `media`, `categories`, `sources`, `places`, `articles` and the pivot tables `place_category`, `article_category`, `article_source`, `article_media`. All foreign keys use `ON DELETE RESTRICT`. Slugs are unique including soft-deleted rows, and `articles.overview_place_id` (a stored generated column with a unique index) allows only one live overview per place.
+
+`php artisan migrate:fresh --seed` rebuilds the database. Seeders:
+
+| Seeder | Environments | Data |
+| --- | --- | --- |
+| `RegionSeeder` | all | Việt Nam (`viet-nam`, country) and TP. Hồ Chí Minh (`ho-chi-minh`, province) with map center and zoom |
+| `CategorySeeder` | all | History, Geography, Culture, Architecture, Nature |
+| `SampleContentSeeder` | `local`, `testing` | 3 sample places in TP.HCM with overview and detail articles, draft and published, placeholder sources and media, and the user `test@example.com` (password `password`) |
+
+Sample coordinates are approximate and the texts are placeholders; the real content comes later.
 
 `FRONTEND_URL` in `backend/.env` is the origin allowed by CORS (default `http://localhost:5173`).
 
@@ -75,11 +90,14 @@ Set both or neither. With neither, the app uses the public OpenStreetMap tiles, 
 | App | Command | What it checks |
 | --- | --- | --- |
 | backend | `php artisan test` | Feature and unit tests (uses in-memory SQLite) |
+| backend | `php artisan migrate:fresh --seed` | Migrations and seeders run cleanly on MySQL 8 |
 | backend | `./vendor/bin/pint --test` | PHP code style |
 | frontend | `npm run lint` | ESLint (`eslint.config.js`: typescript-eslint, React Hooks, React Refresh) |
 | frontend | `npm run typecheck` | TypeScript 7 (`tsc -b`) |
 | frontend | `npm run test` | Unit tests with Vitest (`src/**/*.test.ts`) |
 | frontend | `npm run build` | Type check and production build |
+
+SQLite has no FULLTEXT indexes, so the test suite skips them. To run the tests on MySQL, create an empty database (e.g. `atlas_test`) and run `DB_CONNECTION=mysql DB_DATABASE=atlas_test php artisan test`; the tests wipe that database.
 
 Run all of them before opening a pull request. There is no CI workflow yet; the checks are run locally.
 
