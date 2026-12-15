@@ -1,7 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\AuthController as AdminAuthController;
+use App\Http\Controllers\Api\V1\Admin\ArticleController as AdminArticleController;
 use App\Http\Controllers\Api\V1\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Api\V1\Admin\MediaController as AdminMediaController;
+use App\Http\Controllers\Api\V1\Admin\PlaceController as AdminPlaceController;
+use App\Http\Controllers\Api\V1\Admin\RegionController as AdminRegionController;
+use App\Http\Controllers\Api\V1\Admin\SourceController as AdminSourceController;
 use App\Http\Controllers\Api\V1\ArticleController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -46,6 +51,34 @@ Route::prefix('v1')->group(function () {
             Route::post('categories', [AdminCategoryController::class, 'store']);
             Route::put('categories/{id}', [AdminCategoryController::class, 'update'])->whereNumber('id');
             Route::delete('categories/{id}', [AdminCategoryController::class, 'destroy'])->whereNumber('id');
+
+            Route::get('regions', [AdminRegionController::class, 'index']);
+
+            Route::get('places', [AdminPlaceController::class, 'index']);
+            Route::post('places', [AdminPlaceController::class, 'store']);
+            Route::get('places/{id}', [AdminPlaceController::class, 'show'])->whereNumber('id');
+            Route::put('places/{id}', [AdminPlaceController::class, 'update'])->whereNumber('id');
+            Route::delete('places/{id}', [AdminPlaceController::class, 'destroy'])->whereNumber('id');
+            Route::post('places/{id}/publish', [AdminPlaceController::class, 'publish'])->whereNumber('id');
+            Route::post('places/{id}/unpublish', [AdminPlaceController::class, 'unpublish'])->whereNumber('id');
+
+            Route::get('articles', [AdminArticleController::class, 'index']);
+            Route::post('articles', [AdminArticleController::class, 'store']);
+            Route::get('articles/{id}', [AdminArticleController::class, 'show'])->whereNumber('id');
+            Route::put('articles/{id}', [AdminArticleController::class, 'update'])->whereNumber('id');
+            Route::delete('articles/{id}', [AdminArticleController::class, 'destroy'])->whereNumber('id');
+            Route::post('articles/{id}/publish', [AdminArticleController::class, 'publish'])->whereNumber('id');
+            Route::post('articles/{id}/unpublish', [AdminArticleController::class, 'unpublish'])->whereNumber('id');
+
+            Route::get('sources', [AdminSourceController::class, 'index']);
+            Route::post('sources', [AdminSourceController::class, 'store']);
+            Route::put('sources/{id}', [AdminSourceController::class, 'update'])->whereNumber('id');
+            Route::delete('sources/{id}', [AdminSourceController::class, 'destroy'])->whereNumber('id');
+
+            Route::get('media', [AdminMediaController::class, 'index']);
+            Route::post('media', [AdminMediaController::class, 'store']);
+            Route::put('media/{id}', [AdminMediaController::class, 'update'])->whereNumber('id');
+            Route::delete('media/{id}', [AdminMediaController::class, 'destroy'])->whereNumber('id');
         });
     });
 });

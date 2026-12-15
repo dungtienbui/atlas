@@ -3,7 +3,7 @@
  * using fetch directly (Architecture Specification v1.0, section 7.2).
  */
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
 
 /** Error body returned by the Laravel API (OpenAPI schema `Error`). */
 export interface ApiErrorBody {
