@@ -1,2 +1,77 @@
-# atlas
-Personal project – Map-centric discovery platform
+# Atlas
+
+Personal project – Map-centric discovery platform. The MVP focuses on Vietnam, starting with Ho Chi Minh City.
+
+| Folder | Stack |
+| --- | --- |
+| `backend/` | Laravel 13 REST API (PHP ≥ 8.3), MySQL |
+| `frontend/` | React 19 + TypeScript + Vite 8, Tailwind CSS 4, TanStack Query |
+| `docs/api/openapi.yaml` | OpenAPI contract for the API |
+
+## Requirements
+
+- PHP ≥ 8.3 with extensions `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `fileinfo`, `curl`, `bcmath` (and `pdo_sqlite` for the test suite)
+- Composer 2
+- Node.js ≥ 20.19 (or ≥ 22.12) and npm
+- MySQL 8 server running locally
+
+## 1. Database
+
+Create a database and a user for Atlas (change the password):
+
+```sql
+CREATE DATABASE atlas CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'atlas'@'localhost' IDENTIFIED BY 'change-me';
+GRANT ALL PRIVILEGES ON atlas.* TO 'atlas'@'localhost';
+```
+
+No migrations are needed for the health check. Database migrations are added in a later work item.
+
+## 2. Backend
+
+```bash
+cd backend
+composer install
+cp .env.example .env
+php artisan key:generate
+# edit .env: set DB_PASSWORD (and DB_* if different)
+php artisan serve            # http://localhost:8000
+```
+
+Check it:
+
+```bash
+curl http://localhost:8000/api/v1/health
+# 200 {"data":{"status":"ok","database":"ok"}}
+# 503 {"message":"Database unreachable."} when MySQL is not reachable
+```
+
+`FRONTEND_URL` in `backend/.env` is the origin allowed by CORS (default `http://localhost:5173`).
+
+## 3. Frontend
+
+```bash
+cd frontend
+npm install
+cp .env.example .env         # VITE_API_BASE_URL=http://localhost:8000/api/v1
+npm run dev                  # http://localhost:5173
+```
+
+The home page calls `GET /api/v1/health` and shows the API and database status.
+
+## Verification commands
+
+| App | Command | What it checks |
+| --- | --- | --- |
+| backend | `php artisan test` | Feature and unit tests (uses in-memory SQLite) |
+| backend | `./vendor/bin/pint --test` | PHP code style |
+| frontend | `npm run lint` | oxlint |
+| frontend | `npm run typecheck` | TypeScript |
+| frontend | `npm run build` | Type check and production build |
+
+## API conventions
+
+- All endpoints live under `/api/v1` and return JSON.
+- Success: `{ "data": ..., "meta": ... }` (`meta` only when needed).
+- Errors use Laravel's default format: `{ "message": "...", "errors": { "field": ["..."] } }`.
+- The contract is `docs/api/openapi.yaml`.
