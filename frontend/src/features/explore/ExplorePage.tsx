@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useCallback, useMemo, useState, type MouseEvent } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { isPlainLeftClick } from '../../app/navigation'
 import { ApiError, getRegion, listPlaces, listRegionChildren } from '../../lib/api'
 import { MapView } from '../map/MapView'
 import { ViewportTracker } from '../map/ViewportTracker'
@@ -39,10 +40,6 @@ export interface ExplorePageProps {
   /** Region of `/explore/:regionSlug`, or null for `/` (the whole of Vietnam). */
   regionSlug: string | null
   navigate: (path: string) => void
-}
-
-function isPlainLeftClick(event: MouseEvent): boolean {
-  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }
 
 /**

@@ -150,3 +150,93 @@ export function listRegionChildren(
     signal,
   })
 }
+
+/** OpenAPI schema `RegionRef`. */
+export interface RegionRef {
+  slug: string
+  name: string
+}
+
+/** OpenAPI schema `PlaceDetail`. */
+export interface PlaceDetail extends PlaceSummary {
+  address: string | null
+  region: RegionRef
+  published_at: string
+  /** Slug of the published overview article, if any. */
+  overview_slug: string | null
+}
+
+/** GET /api/v1/places/{slug} (OpenAPI operationId `getPlace`). Draft places return 404. */
+export function getPlace(slug: string, signal?: AbortSignal): Promise<{ data: PlaceDetail }> {
+  return apiGet<{ data: PlaceDetail }>(`/places/${encodeURIComponent(slug)}`, { signal })
+}
+
+export type ArticleType = 'overview' | 'detail'
+
+/** OpenAPI schema `ArticleSummary`. */
+export interface ArticleSummary {
+  slug: string
+  title: string
+  article_type: ArticleType
+  excerpt: string
+  cover: ApiImage | null
+  published_at: string
+}
+
+export interface ListPlaceArticlesParams {
+  type?: ArticleType
+  page?: number
+  perPage?: number
+}
+
+/** GET /api/v1/places/{slug}/articles (OpenAPI operationId `listPlaceArticles`). */
+export function listPlaceArticles(
+  slug: string,
+  params: ListPlaceArticlesParams,
+  signal?: AbortSignal,
+): Promise<Paginated<ArticleSummary>> {
+  const query = new URLSearchParams()
+  if (params.type) query.set('type', params.type)
+  if (params.page !== undefined) query.set('page', String(params.page))
+  if (params.perPage !== undefined) query.set('per_page', String(params.perPage))
+  const text = query.toString()
+  return apiGet<Paginated<ArticleSummary>>(`/places/${encodeURIComponent(slug)}/articles${text ? `?${text}` : ''}`, {
+    signal,
+  })
+}
+
+/** OpenAPI schema `ArticleMedia`. */
+export interface ArticleMedia extends ApiImage {
+  /** Resolves `media:{media_id}` image references in article content. */
+  media_id: number
+  role: 'gallery' | 'inline'
+  position: number
+  caption?: string | null
+}
+
+/** OpenAPI schema `Source`. */
+export interface Source {
+  /** Citations in article content reference it as `[@{id}]`. */
+  id: number
+  title: string
+  source_type: 'website' | 'book' | 'article' | 'journal' | 'other'
+  url?: string | null
+  publisher?: string | null
+  published_at?: string | null
+}
+
+/** OpenAPI schema `ArticleDetail`. */
+export interface ArticleDetail extends ArticleSummary {
+  /** Markdown, rendered without raw HTML. */
+  content: string
+  place: { slug: string; name: string }
+  categories: CategoryRef[]
+  /** Citation order: a source's citation number is its 1-based index here. */
+  sources: Source[]
+  media: ArticleMedia[]
+}
+
+/** GET /api/v1/articles/{slug} (OpenAPI operationId `getArticle`). Draft articles return 404. */
+export function getArticle(slug: string, signal?: AbortSignal): Promise<{ data: ArticleDetail }> {
+  return apiGet<{ data: ArticleDetail }>(`/articles/${encodeURIComponent(slug)}`, { signal })
+}
