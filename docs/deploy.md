@@ -156,7 +156,7 @@ Lần đầu, sau deploy:
 
 ```bash
 cd /var/www/atlas/current/backend
-php artisan db:seed --force                 # Region + Category (SampleContentSeeder không chạy ở production)
+php artisan db:seed --force                 # Region + Category (HcmcContentSeeder không chạy ở production)
 php artisan atlas:create-admin <email> --name="Admin"
 ```
 
