@@ -21,6 +21,7 @@ import { RegionMarkers } from '../regions/RegionMarkers'
 import { RegionPicker } from '../regions/RegionPicker'
 import { RegionViewport, type RegionView } from '../regions/RegionViewport'
 import { explorePath } from '../regions/route'
+import { SearchBox } from '../search/SearchBox'
 
 const SHEET_HEIGHT_CLASS: Record<SheetLevel, string> = {
   collapsed: 'h-28',
@@ -147,8 +148,9 @@ export function ExplorePage({ regionSlug, navigate }: ExplorePageProps) {
 
   return (
     <div className="flex h-dvh flex-col bg-slate-50">
-      <header className="z-[1100] flex h-16 shrink-0 items-center border-b border-slate-200 bg-white px-4 lg:px-6">
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">Atlas</h1>
+      <header className="z-[1100] flex h-16 shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-4 lg:px-6">
+        <h1 className="shrink-0 text-xl font-bold tracking-tight text-slate-900">Atlas</h1>
+        <SearchBox className="w-full max-w-md" />
       </header>
 
       <main className="relative min-h-0 flex-1">

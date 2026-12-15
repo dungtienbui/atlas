@@ -29,7 +29,10 @@ class AuthController extends Controller
             ]);
         }
 
-        $request->session()->regenerate();
+        // The session exists only for stateful (SANCTUM_STATEFUL_DOMAINS) requests.
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
 
         return (new AdminUserResource(Auth::guard('web')->user()))
             ->response()
@@ -41,8 +44,10 @@ class AuthController extends Controller
     {
         Auth::guard('web')->logout();
 
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return response()->noContent();
     }

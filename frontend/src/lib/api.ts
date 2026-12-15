@@ -240,3 +240,33 @@ export interface ArticleDetail extends ArticleSummary {
 export function getArticle(slug: string, signal?: AbortSignal): Promise<{ data: ArticleDetail }> {
   return apiGet<{ data: ArticleDetail }>(`/articles/${encodeURIComponent(slug)}`, { signal })
 }
+
+/** `type` filter of GET /api/v1/search. */
+export type SearchType = 'all' | 'place' | 'article'
+
+/** OpenAPI schema `SearchResult`. */
+export interface SearchResult {
+  type: 'place' | 'article'
+  slug: string
+  title: string
+  /** Plain-text excerpt around the match. */
+  snippet: string
+  /** For articles, the slug of the parent place. */
+  place_slug?: string | null
+}
+
+export interface SearchParams {
+  q: string
+  type?: SearchType
+  page?: number
+  perPage?: number
+}
+
+/** GET /api/v1/search (OpenAPI operationId `search`). Published places and articles only. */
+export function search(params: SearchParams, signal?: AbortSignal): Promise<Paginated<SearchResult>> {
+  const query = new URLSearchParams({ q: params.q })
+  if (params.type && params.type !== 'all') query.set('type', params.type)
+  if (params.page !== undefined) query.set('page', String(params.page))
+  if (params.perPage !== undefined) query.set('per_page', String(params.perPage))
+  return apiGet<Paginated<SearchResult>>(`/search?${query.toString()}`, { signal })
+}

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\PlaceController;
 use App\Http\Controllers\Api\V1\RegionController;
+use App\Http\Controllers\Api\V1\SearchController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -28,6 +29,9 @@ Route::prefix('v1')->group(function () {
 
         Route::get('categories', [CategoryController::class, 'index']);
         Route::get('categories/{slug}', [CategoryController::class, 'show']);
+
+        // Full-text search is the costliest public query: it has its own, lower limit.
+        Route::get('search', SearchController::class)->middleware('throttle:search');
     });
 
     // CMS admin API: Sanctum SPA session (docs/api/openapi.yaml, sanctumSession).

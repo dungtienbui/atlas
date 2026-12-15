@@ -1,4 +1,5 @@
 import { AppLink } from '../../app/AppLink'
+import { SearchBox } from '../search/SearchBox'
 import { isNotFound } from './contentUtils'
 
 const PRIMARY_BUTTON =
@@ -54,13 +55,14 @@ export function ContentError({ error, noun, isRetrying, onRetry }: ContentErrorP
 /** Header shared by the content pages: the Atlas logo links back to Explore. */
 export function ContentHeader() {
   return (
-    <header className="sticky top-0 z-[1100] flex h-16 shrink-0 items-center border-b border-slate-200 bg-white px-4 lg:px-6">
+    <header className="sticky top-0 z-[1100] flex h-16 shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-4 lg:px-6">
       <AppLink
         href="/"
-        className="rounded text-xl font-bold tracking-tight text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+        className="shrink-0 rounded text-xl font-bold tracking-tight text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
       >
         Atlas
       </AppLink>
+      <SearchBox className="w-full max-w-md" />
     </header>
   )
 }
