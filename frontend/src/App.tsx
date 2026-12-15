@@ -3,6 +3,7 @@ import { ArticlePage } from './features/content/ArticlePage'
 import { PlacePage } from './features/content/PlacePage'
 import { ExplorePage } from './features/explore/ExplorePage'
 import { NotFoundPage } from './features/explore/NotFoundPage'
+import { SearchPage } from './features/search/SearchPage'
 
 function Page() {
   const { route, navigate } = useAppRoute()
@@ -14,6 +15,9 @@ function Page() {
       break
     case 'article':
       page = <ArticlePage key={route.slug} slug={route.slug} />
+      break
+    case 'search':
+      page = <SearchPage q={route.q} type={route.type} page={route.page} />
       break
     case 'not-found':
       page = <NotFoundPage />
