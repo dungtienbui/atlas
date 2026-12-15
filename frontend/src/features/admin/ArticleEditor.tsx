@@ -37,7 +37,8 @@ export function ArticleEditor({ id, initialPlaceId }: { id: number | null; initi
   })
 
   if (id !== null && article.isPending) return <p className="text-sm text-slate-600">Đang tải…</p>
-  if (article.isError) return <ErrorBanner error={article.error} />
+  // Only when nothing was loaded: a failed background refetch must not discard unsaved edits.
+  if (id !== null && !article.data) return <ErrorBanner error={article.error} />
 
   return (
     <ArticleForm key={article.data?.data.id ?? 'new'} article={article.data?.data ?? null} initialPlaceId={initialPlaceId} />
@@ -110,6 +111,7 @@ function ArticleForm({ article, initialPlaceId }: { article: AdminArticle | null
   const remove = useAdminMutation(
     () => adminApi.deleteArticle(article!.id),
     () => navigate(adminPaths.articles(article!.place_id)),
+    ['admin', 'articles', 'one', article?.id],
   )
 
   const errors = { ...fieldErrors(save.error), ...fieldErrors(publish.error) }

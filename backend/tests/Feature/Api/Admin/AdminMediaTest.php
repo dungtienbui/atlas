@@ -9,7 +9,6 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class AdminMediaTest extends TestCase
@@ -21,7 +20,7 @@ class AdminMediaTest extends TestCase
         parent::setUp();
 
         Storage::fake('public');
-        Sanctum::actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->create(), 'sanctum');
     }
 
     private function png(string $name = 'photo.png'): UploadedFile

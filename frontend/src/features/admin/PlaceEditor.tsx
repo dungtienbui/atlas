@@ -23,7 +23,8 @@ export function PlaceEditor({ id }: { id: number | null }) {
   })
 
   if (id !== null && place.isPending) return <p className="text-sm text-slate-600">Đang tải…</p>
-  if (place.isError) return <ErrorBanner error={place.error} />
+  // Only when nothing was loaded: a failed background refetch must not discard unsaved edits.
+  if (id !== null && !place.data) return <ErrorBanner error={place.error} />
 
   return <PlaceForm key={place.data?.data.id ?? 'new'} place={place.data?.data ?? null} />
 }
@@ -83,7 +84,11 @@ function PlaceForm({ place }: { place: AdminPlace | null }) {
     },
   )
   const publish = useAdminMutation(() => (place!.status === 'published' ? adminApi.unpublishPlace(place!.id) : adminApi.publishPlace(place!.id)))
-  const remove = useAdminMutation(() => adminApi.deletePlace(place!.id), () => navigate(adminPaths.places()))
+  const remove = useAdminMutation(
+    () => adminApi.deletePlace(place!.id),
+    () => navigate(adminPaths.places()),
+    ['admin', 'places', 'one', place?.id],
+  )
 
   const errors = { ...fieldErrors(save.error), ...fieldErrors(publish.error) }
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setState((s) => ({ ...s, [key]: value }))

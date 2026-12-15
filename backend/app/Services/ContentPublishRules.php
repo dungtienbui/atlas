@@ -19,7 +19,7 @@ class ContentPublishRules
     /** Inline image reference `media:{id}` in Markdown image syntax. */
     private const MEDIA_REFERENCE = '/!\[[^\]]*\]\(\s*media:(\d+)\s*(?:"[^"]*")?\s*\)/';
 
-    /** Citation `[@{id}]` or `[@{id}, locator]`; same pattern as Article::sourcesInCitationOrder(). */
+    // Citation `[@12]` or `[@12, locator]`; same pattern as Article::sourcesInCitationOrder().
     private const CITATION = '/\[@(\d+)(?:\s*,[^\]]*)?\]/';
 
     /**
