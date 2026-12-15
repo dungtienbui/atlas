@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { AppLink } from '../../app/AppLink'
+import { homePath } from '../../app/publicLinks'
 import { adminApi, fieldErrors, isUnauthenticated } from '../../lib/adminApi'
 import { resetAdminSession } from './adminQueries'
 import { adminPaths, type AdminRoute } from './adminRoutes'
@@ -97,7 +98,7 @@ function AdminLayout({ userName, route, children }: { userName: string; route: A
           })}
         </nav>
         <div className="ml-auto flex items-center gap-3 text-sm text-slate-700">
-          <a href="/" className="underline-offset-2 hover:underline">
+          <a href={homePath()} className="underline-offset-2 hover:underline">
             Xem trang công khai
           </a>
           <span>{userName}</span>

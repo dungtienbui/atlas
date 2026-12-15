@@ -22,7 +22,7 @@ return [
     // Only the configured frontend origin(s) may call the API from a browser.
     'allowed_origins' => array_filter(array_map(
         'trim',
-        explode(',', (string) env('FRONTEND_URL', 'http://localhost:5173')),
+        explode(',', (string) env('FRONTEND_URL', 'http://localhost:5173,http://localhost:5174')),
     )),
 
     'allowed_origins_patterns' => [],

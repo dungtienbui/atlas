@@ -5,7 +5,8 @@ Personal project – Map-centric discovery platform. The MVP focuses on Vietnam,
 | Folder | Stack |
 | --- | --- |
 | `backend/` | Laravel 13 REST API (PHP ≥ 8.3), MySQL |
-| `frontend/` | React 19 + TypeScript + Vite 8, Tailwind CSS 4, TanStack Query |
+| `frontend_client/` | Public site (map, places, articles, search): React 19 + TypeScript + Vite 8, Tailwind CSS 4, TanStack Query, React-Leaflet |
+| `frontend_admin/` | CMS at `/admin`: React 19 + TypeScript + Vite 8, Tailwind CSS 4, TanStack Query |
 | `docs/api/openapi.yaml` | OpenAPI contract for the API |
 
 ## Requirements
@@ -71,22 +72,22 @@ Migrations in `backend/database/migrations` follow Database Design Specification
 
 `HcmcContentSeeder` loads the drafts from Work Item 00024 (Notion "3. Nội dung soạn sẵn"). Each article body is a Markdown file in `backend/database/seeders/content/hcmc/{slug}.md` that cites sources by draft code (`[@S5]`). The seeder swaps each code for the real source id and attaches the cited sources. The texts are unedited drafts, and coordinates and addresses are approximate. Outside local, create admins with `atlas:create-admin`.
 
-`FRONTEND_URL` in `backend/.env` is the origin allowed by CORS (default `http://localhost:5173`).
+`FRONTEND_URL` in `backend/.env` lists the origins allowed by CORS (default `http://localhost:5173,http://localhost:5174`: the public site and the CMS).
 
 ### Admin API (CMS)
 
 `/api/v1/admin/*` uses a Laravel Sanctum SPA session (cookie + `X-XSRF-TOKEN`). The SPA calls `GET /sanctum/csrf-cookie`, then `POST /api/v1/admin/auth/login`, and sends later requests with credentials. Without a session every admin route returns `401`. There is no public registration.
 
-- `SANCTUM_STATEFUL_DOMAINS` in `backend/.env` lists the frontend hosts that get the session (default `localhost:5173,127.0.0.1:5173`). CORS allows credentials for `FRONTEND_URL`.
+- `SANCTUM_STATEFUL_DOMAINS` in `backend/.env` lists the CMS hosts that get the session (default `localhost:5174,127.0.0.1:5174`). CORS allows credentials for `FRONTEND_URL`.
 - Create the first admin with `php artisan atlas:create-admin admin@example.com --name="Admin"`. The password (at least 12 characters) is typed at the prompt and is never stored in the repository.
 - Login is limited to 5 attempts per minute per email and IP.
 
-The CMS UI is at `/admin` in the frontend: places, articles (Markdown editor with live preview and publish checks), sources and media. Admin endpoints: `/api/v1/admin/{regions,places,articles,sources,media}` plus `publish`/`unpublish` for places and articles (docs/api/openapi.yaml). Run `php artisan storage:link` once so uploaded images are served from `/storage`. Step-by-step guide (Vietnamese): [docs/cms-guide.md](docs/cms-guide.md).
+The CMS UI is the `frontend_admin` app, served at `/admin` (see section 4): places, articles (Markdown editor with live preview and publish checks), sources and media. Admin endpoints: `/api/v1/admin/{regions,places,articles,sources,media}` plus `publish`/`unpublish` for places and articles (docs/api/openapi.yaml). Run `php artisan storage:link` once so uploaded images are served from `/storage`. Step-by-step guide (Vietnamese): [docs/cms-guide.md](docs/cms-guide.md).
 
-## 3. Frontend
+## 3. Frontend: public site (`frontend_client/`)
 
 ```bash
-cd frontend
+cd frontend_client
 npm install
 cp .env.example .env         # VITE_API_BASE_URL=http://localhost:8000/api/v1
 npm run dev                  # http://localhost:5173
@@ -96,7 +97,7 @@ The home page is the Explore map: a full-screen map of Vietnam (React-Leaflet) w
 
 ### Map tiles
 
-Tile URL and attribution come from `frontend/.env` (Architecture Specification v1.0, section 12.1):
+Tile URL and attribution come from `frontend_client/.env` (Architecture Specification v1.0, section 12.1):
 
 | Variable | Purpose |
 | --- | --- |
@@ -105,9 +106,22 @@ Tile URL and attribution come from `frontend/.env` (Architecture Specification v
 
 Set both or neither. With neither, the app uses the public OpenStreetMap tiles, which are for local development only. Deployments use CARTO Voyager raster tiles with a CARTO API key (attribution "© OpenStreetMap contributors © CARTO"); never commit the key. Free CARTO usage is 1 million tile requests per month for commercial use.
 
+## 4. Frontend: CMS (`frontend_admin/`)
+
+```bash
+cd frontend_admin
+npm install
+cp .env.example .env         # VITE_API_BASE_URL, VITE_PUBLIC_SITE_URL=http://localhost:5173
+npm run dev                  # http://localhost:5174/admin/
+```
+
+The CMS is a separate Vite app with `base: '/admin/'`; its build goes to `frontend_admin/dist/admin`. `VITE_PUBLIC_SITE_URL` is the origin of the public site for the "view on site" links (empty in production, where both apps share one origin).
+
+The two apps share no code at build time. The CMS keeps small copies of what it needs from the public site: the API error and types (`src/lib/api.ts`), the article preview (`src/features/content/`) and the design tokens (`src/index.css`). Change both copies together.
+
 ## Production deploy
 
-Production runs on one Ubuntu VPS with Nginx, PHP-FPM and MySQL 8, frontend and API on the same domain over HTTPS. Nginx config, production env templates and the deploy, rollback, backup and restore scripts are in [`deploy/`](deploy/); the step-by-step guide (Vietnamese) is [docs/deploy.md](docs/deploy.md).
+Production runs on one Ubuntu VPS with Nginx, PHP-FPM and MySQL 8, with the public site, the CMS (`/admin`) and the API on the same domain over HTTPS. Nginx config, production env templates and the deploy, rollback, backup and restore scripts are in [`deploy/`](deploy/); the step-by-step guide (Vietnamese) is [docs/deploy.md](docs/deploy.md).
 
 ## Verification commands
 
@@ -116,18 +130,18 @@ Production runs on one Ubuntu VPS with Nginx, PHP-FPM and MySQL 8, frontend and 
 | backend | `php artisan test` | Feature and unit tests (uses in-memory SQLite) |
 | backend | `php artisan migrate:fresh --seed` | Migrations and seeders run cleanly on MySQL 8 |
 | backend | `./vendor/bin/pint --test` | PHP code style |
-| frontend | `npm run lint` | ESLint (`eslint.config.js`: typescript-eslint, React Hooks, React Refresh) |
-| frontend | `npm run typecheck` | TypeScript 7 (`tsc -b`) |
-| frontend | `npm run test` | Unit tests with Vitest (`src/**/*.test.ts`) |
-| frontend | `npm run build` | Type check and production build |
+| frontend_client, frontend_admin | `npm run lint` | ESLint (`eslint.config.js`: typescript-eslint, React Hooks, React Refresh) |
+| frontend_client, frontend_admin | `npm run typecheck` | TypeScript 7 (`tsc -b`) |
+| frontend_client, frontend_admin | `npm run test` | Unit tests with Vitest (`src/**/*.test.ts`) |
+| frontend_client, frontend_admin | `npm run build` | Type check and production build |
 
 SQLite has no FULLTEXT indexes, so the test suite skips them. To run the tests on MySQL, create an empty database (e.g. `atlas_test`) and run `DB_CONNECTION=mysql DB_DATABASE=atlas_test php artisan test`; the tests wipe that database.
 
 Run all of them before opening a pull request. There is no CI workflow yet; the checks are run locally.
 
-### TypeScript versions in the frontend
+### TypeScript versions in the frontend apps
 
-TypeScript 7 has no JavaScript API yet, so typescript-eslint cannot use it. The frontend therefore installs two packages, as recommended in the TypeScript 7.0 release notes:
+TypeScript 7 has no JavaScript API yet, so typescript-eslint cannot use it. Both frontend apps therefore install two packages, as recommended in the TypeScript 7.0 release notes:
 
 - `typescript` is an alias of `@typescript/typescript6` (TypeScript 6.0 API), used only by ESLint.
 - `@typescript/native` is an alias of `typescript@7`, which provides the `tsc` command used by `typecheck` and `build`.

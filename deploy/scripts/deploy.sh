@@ -6,7 +6,7 @@
 # Layout (docs/deploy.md):
 #   /var/www/atlas/releases/<timestamp>/   one checkout per deploy
 #   /var/www/atlas/shared/backend.env      backend .env (secrets, not in Git)
-#   /var/www/atlas/shared/frontend.env     frontend build variables
+#   /var/www/atlas/shared/frontend.env     build variables for frontend_client and frontend_admin
 #   /var/www/atlas/shared/storage/         Laravel storage (logs, sessions, media)
 #   /var/www/atlas/current -> releases/<timestamp>
 set -euo pipefail
@@ -35,13 +35,16 @@ mkdir -p "$SHARED/storage"/{app/public,framework/{cache/data,sessions,views},log
 rm -rf "$RELEASE/backend/storage"
 ln -s "$SHARED/storage" "$RELEASE/backend/storage"
 ln -s "$SHARED/backend.env" "$RELEASE/backend/.env"
-cp "$SHARED/frontend.env" "$RELEASE/frontend/.env.production"
+cp "$SHARED/frontend.env" "$RELEASE/frontend_client/.env.production"
+cp "$SHARED/frontend.env" "$RELEASE/frontend_admin/.env.production"
 
 log "Installing backend dependencies"
 (cd "$RELEASE/backend" && composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader)
 
-log "Building frontend"
-(cd "$RELEASE/frontend" && npm ci --no-audit --no-fund && npm run build)
+log "Building frontend apps (public site and CMS)"
+for app in frontend_client frontend_admin; do
+  (cd "$RELEASE/$app" && npm ci --no-audit --no-fund && npm run build)
+done
 
 if [[ -x "$BACKUP_SCRIPT" ]]; then
   log "Backing up MySQL before migrations"

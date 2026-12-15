@@ -6,9 +6,9 @@ Các tệp dùng trong hướng dẫn nằm ở thư mục `deploy/`:
 
 | Tệp | Vai trò |
 | --- | --- |
-| `deploy/nginx/atlas.conf` | Site Nginx: frontend, API, media trên cùng một domain |
+| `deploy/nginx/atlas.conf` | Site Nginx: trang công khai, CMS, API, media trên cùng một domain |
 | `deploy/env/backend.env.production.example` | Mẫu `.env` backend cho production |
-| `deploy/env/frontend.env.production.example` | Mẫu biến build frontend (API, tile CARTO) |
+| `deploy/env/frontend.env.production.example` | Mẫu biến build cho cả hai app frontend (API, tile CARTO) |
 | `deploy/scripts/deploy.sh` | Deploy một nhánh/tag vào thư mục release mới rồi chuyển sang |
 | `deploy/scripts/rollback.sh` | Quay về release trước |
 | `deploy/scripts/backup-mysql.sh` | Backup MySQL + ảnh tải lên, giữ 14 ngày |
@@ -17,10 +17,11 @@ Các tệp dùng trong hướng dẫn nằm ở thư mục `deploy/`:
 
 ## 1. Kiến trúc triển khai (đề xuất, chọn ngày 15/12/2026)
 
-**Một VPS Ubuntu 24.04** chạy Nginx + PHP 8.3-FPM + MySQL 8, frontend và API **cùng một domain**:
+**Một VPS Ubuntu 24.04** chạy Nginx + PHP 8.3-FPM + MySQL 8, hai app frontend và API **cùng một domain**:
 
 ```
-https://atlas.example.vn/            → frontend/dist (React, fallback index.html)
+https://atlas.example.vn/            → frontend_client/dist (trang công khai, fallback index.html)
+https://atlas.example.vn/admin/      → frontend_admin/dist/admin (CMS, fallback /admin/index.html)
 https://atlas.example.vn/api/v1/...  → Laravel
 https://atlas.example.vn/sanctum/... → Laravel (cookie CSRF cho CMS)
 https://atlas.example.vn/storage/... → ảnh tải lên
@@ -112,7 +113,7 @@ Sửa `shared/backend.env`:
 - `APP_KEY`: tạo bằng `php -r 'echo "base64:".base64_encode(random_bytes(32)).PHP_EOL;'`.
 - Giữ `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`.
 
-Sửa `shared/frontend.env`: thay `YOUR_CARTO_API_KEY` bằng key CARTO (mục 5). Hai tệp này chỉ nằm trên máy chủ, không commit.
+Sửa `shared/frontend.env`: thay `YOUR_CARTO_API_KEY` bằng key CARTO (mục 5). `deploy.sh` dùng chung tệp này cho `frontend_client` và `frontend_admin`; để trống `VITE_PUBLIC_SITE_URL` vì CMS và trang công khai cùng domain. Hai tệp này chỉ nằm trên máy chủ, không commit.
 
 ## 3. Nginx và HTTPS
 
@@ -142,7 +143,7 @@ Lần đầu và mỗi lần phát hành (chạy bằng user `atlas`):
 /var/www/atlas/bin/deploy.sh main      # hoặc một tag, ví dụ v1.0.0
 ```
 
-Script làm theo thứ tự: clone ref vào `releases/<thời gian>` → nối `shared/backend.env` và `shared/storage` → `composer install --no-dev` → build frontend với `shared/frontend.env` → **backup MySQL** → `php artisan migrate --force` → cache config/route/view → chuyển symlink `current` (nguyên tử) → reload PHP-FPM → giữ 5 release gần nhất.
+Script làm theo thứ tự: clone ref vào `releases/<thời gian>` → nối `shared/backend.env` và `shared/storage` → `composer install --no-dev` → build `frontend_client` và `frontend_admin` với `shared/frontend.env` → **backup MySQL** → `php artisan migrate --force` → cache config/route/view → chuyển symlink `current` (nguyên tử) → reload PHP-FPM → giữ 5 release gần nhất.
 
 Thư mục `shared/storage` phải ghi được bởi PHP-FPM (`www-data`):
 
