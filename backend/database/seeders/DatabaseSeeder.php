@@ -13,7 +13,8 @@ class DatabaseSeeder extends Seeder
      * Seed the application's database.
      *
      * Regions and categories are reference data for every environment.
-     * Sample places and articles are only seeded in local and testing.
+     * Ho Chi Minh City content (drafts from Work Item 00024) is only seeded
+     * in local and testing.
      */
     public function run(): void
     {
@@ -23,7 +24,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         if (app()->environment(['local', 'testing'])) {
-            $this->call(SampleContentSeeder::class);
+            $this->call(HcmcContentSeeder::class);
         }
     }
 }
