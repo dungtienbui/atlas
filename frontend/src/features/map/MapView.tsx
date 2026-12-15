@@ -13,7 +13,7 @@ import {
 
 const tileConfig = resolveTileConfig(import.meta.env)
 
-function ResetViewButton() {
+function ResetViewButton({ onReset }: { onReset?: () => void }) {
   const map = useMap()
   const ref = useRef<HTMLButtonElement>(null)
 
@@ -31,7 +31,10 @@ function ResetViewButton() {
         <button
           ref={ref}
           type="button"
-          onClick={() => map.fitBounds(VIETNAM_BOUNDS, getFitPadding(window.innerWidth))}
+          onClick={() => {
+            map.fitBounds(VIETNAM_BOUNDS, getFitPadding(window.innerWidth))
+            onReset?.()
+          }}
           className="min-h-11 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 shadow-sm hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
         >
           Về toàn Việt Nam
@@ -41,8 +44,11 @@ function ResetViewButton() {
   )
 }
 
-/** Explore map. `children` are rendered inside the map (for example place markers). */
-export function MapView({ children }: { children?: ReactNode }) {
+/**
+ * Explore map. `children` are rendered inside the map (for example place markers).
+ * `onResetView` is called after "Về toàn Việt Nam" fits the map to Vietnam.
+ */
+export function MapView({ children, onResetView }: { children?: ReactNode; onResetView?: () => void }) {
   const [tileError, setTileError] = useState(false)
   const boundsOptions = useMemo(() => getFitPadding(window.innerWidth), [])
 
@@ -70,7 +76,7 @@ export function MapView({ children }: { children?: ReactNode }) {
           }}
         />
         <ZoomControl position="topright" />
-        <ResetViewButton />
+        <ResetViewButton onReset={onResetView} />
         {children}
       </MapContainer>
 

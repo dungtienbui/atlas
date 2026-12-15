@@ -37,5 +37,9 @@ export function usePlaceSelection() {
     dispatch({ type: 'select', slug, source })
   }, [])
 
-  return { selection, select }
+  const clear = useCallback(() => {
+    dispatch({ type: 'clear' })
+  }, [])
+
+  return { selection, select, clear }
 }

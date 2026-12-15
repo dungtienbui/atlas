@@ -120,3 +120,33 @@ export function buildPlacesQuery(params: ListPlacesParams): string {
 export function listPlaces(params: ListPlacesParams, signal?: AbortSignal): Promise<Paginated<PlaceSummary>> {
   return apiGet<Paginated<PlaceSummary>>(`/places${buildPlacesQuery(params)}`, { signal })
 }
+
+/** OpenAPI schema `Region`. */
+export interface Region {
+  slug: string
+  name: string
+  level: 'country' | 'province' | 'district'
+  parent_slug: string | null
+  center: { latitude: number; longitude: number }
+  default_zoom: number
+}
+
+/** GET /api/v1/regions/{slug} (OpenAPI operationId `getRegion`). */
+export function getRegion(slug: string, signal?: AbortSignal): Promise<{ data: Region }> {
+  return apiGet<{ data: Region }>(`/regions/${encodeURIComponent(slug)}`, { signal })
+}
+
+/** GET /api/v1/regions/{slug}/children (OpenAPI operationId `listRegionChildren`). */
+export function listRegionChildren(
+  slug: string,
+  params: { page?: number; perPage?: number } = {},
+  signal?: AbortSignal,
+): Promise<Paginated<Region>> {
+  const query = new URLSearchParams()
+  if (params.page !== undefined) query.set('page', String(params.page))
+  if (params.perPage !== undefined) query.set('per_page', String(params.perPage))
+  const text = query.toString()
+  return apiGet<Paginated<Region>>(`/regions/${encodeURIComponent(slug)}/children${text ? `?${text}` : ''}`, {
+    signal,
+  })
+}
