@@ -8,10 +8,12 @@ use App\Models\Category;
 use App\Models\Place;
 use App\Models\Region;
 use App\Models\Source;
+use App\Models\User;
 use App\Services\ContentPublishRules;
 use Database\Seeders\CategorySeeder;
 use Database\Seeders\HcmcContentSeeder;
 use Database\Seeders\RegionSeeder;
+use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
 use Tests\TestCase;
@@ -41,6 +43,7 @@ class SeederTest extends TestCase
         $this->assertSame(9, Article::where('article_type', 'overview')->count());
         $this->assertSame(12, Article::where('article_type', 'detail')->count());
         $this->assertSame(30, Source::count());
+        $this->assertTrue(User::where('email', UserSeeder::EMAIL)->exists());
 
         // Every place has exactly one overview.
         foreach (Place::all() as $place) {
@@ -96,6 +99,31 @@ class SeederTest extends TestCase
         $this->assertSame(9, Place::count());
         $this->assertSame(21, Article::count());
         $this->assertSame(30, Source::count());
+    }
+
+    public function test_user_seeder_creates_a_local_cms_login_once(): void
+    {
+        $this->seed(UserSeeder::class);
+        $this->seed(UserSeeder::class);
+
+        $this->assertSame(1, User::where('email', UserSeeder::EMAIL)->count());
+
+        $this->postJson('/api/v1/admin/auth/login', [
+            'email' => UserSeeder::EMAIL,
+            'password' => UserSeeder::PASSWORD,
+        ])->assertOk();
+    }
+
+    public function test_user_seeder_refuses_to_run_in_production(): void
+    {
+        $this->app['env'] = 'production';
+
+        try {
+            $this->expectException(RuntimeException::class);
+            (new UserSeeder)->run();
+        } finally {
+            $this->assertSame(0, User::count());
+        }
     }
 
     public function test_unknown_source_code_is_rejected(): void
