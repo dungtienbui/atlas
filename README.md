@@ -81,7 +81,7 @@ cp .env.example .env         # VITE_API_BASE_URL=http://localhost:8000/api/v1
 npm run dev                  # http://localhost:5173
 ```
 
-The home page is the Explore map: a full-screen map of Vietnam (React-Leaflet) with a floating panel on desktop and a bottom sheet on mobile. The panel also shows the API and database status from `GET /api/v1/health`.
+The home page is the Explore map: a full-screen map of Vietnam (React-Leaflet) with a floating panel on desktop and a bottom sheet on mobile. The panel lists the published places of Ho Chi Minh City from `GET /api/v1/places` and the map shows them as markers; selecting a marker or a list item selects the same place, kept in `?place=:slug`.
 
 ### Map tiles
 

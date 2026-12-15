@@ -1,1 +1,11 @@
 @import 'tailwindcss';
+
+/* Map markers (features/places/markerStyle.ts): keyboard focus ring, UI Spec §1. */
+.atlas-marker {
+  border-radius: 9999px;
+}
+
+.atlas-marker:focus-visible {
+  outline: 2px solid var(--color-emerald-800);
+  outline-offset: 2px;
+}
