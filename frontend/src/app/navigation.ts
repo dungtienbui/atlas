@@ -14,10 +14,10 @@ const NavigationContext = createContext<Navigate>((path) => {
  * of adding a router dependency.
  */
 export function useAppRoute() {
-  const [route, setRoute] = useState(() => parseAppRoute(window.location.pathname))
+  const [route, setRoute] = useState(() => parseAppRoute(window.location.pathname, window.location.search))
 
   useEffect(() => {
-    const onPopState = () => setRoute(parseAppRoute(window.location.pathname))
+    const onPopState = () => setRoute(parseAppRoute(window.location.pathname, window.location.search))
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
@@ -31,7 +31,7 @@ export function useAppRoute() {
         window.scrollTo(0, 0)
       }
     }
-    setRoute(parseAppRoute(window.location.pathname))
+    setRoute(parseAppRoute(window.location.pathname, window.location.search))
   }, [])
 
   return { route, navigate }

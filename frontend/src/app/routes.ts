@@ -1,4 +1,5 @@
 import { parseExploreRoute, type ExploreRoute } from '../features/regions/route'
+import { parseSearchQuery, type SearchQuery } from '../features/search/searchQuery'
 
 /**
  * Public routes (UI Specification 1.0, §2). Explore routes come from
@@ -8,11 +9,15 @@ export type AppRoute =
   | Exclude<ExploreRoute, { kind: 'not-found' }>
   | { kind: 'place'; slug: string }
   | { kind: 'article'; slug: string }
+  | ({ kind: 'search' } & SearchQuery)
   | { kind: 'not-found' }
 
 const CONTENT_PATH = /^\/(places|articles)\/([^/]+)\/?$/
 
-export function parseAppRoute(pathname: string): AppRoute {
+export function parseAppRoute(pathname: string, search = ''): AppRoute {
+  if (pathname === '/search' || pathname === '/search/') {
+    return { kind: 'search', ...parseSearchQuery(search) }
+  }
   const match = CONTENT_PATH.exec(pathname)
   if (match) {
     try {
