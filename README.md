@@ -47,6 +47,15 @@ curl http://localhost:8000/api/v1/health
 # 503 {"message":"Database unreachable."} when MySQL is not reachable
 ```
 
+### Public API
+
+Read-only endpoints under `/api/v1` (contract: [`docs/api/openapi.yaml`](docs/api/openapi.yaml)): `regions`, `regions/{slug}`, `regions/{slug}/children`, `regions/{slug}/places`, `places`, `places/{slug}`, `places/{slug}/articles`, `articles/{slug}`, `articles/{slug}/sources`, `categories`, `categories/{slug}`. They return published content only; draft or soft-deleted places and articles respond `404 {"message":"Not Found"}`, and an article is visible only when its place is published too. Lists use `page` / `per_page` (default 12, max 50); invalid query parameters respond `422`. The group is rate-limited to 120 requests per minute per IP.
+
+```bash
+curl "http://localhost:8000/api/v1/places?region=ho-chi-minh&bbox=10.70,106.60,10.85,106.75"
+curl http://localhost:8000/api/v1/articles/dinh-doc-lap-tong-quan
+```
+
 ### Database schema and seed data
 
 Migrations in `backend/database/migrations` follow Database Design Specification 1.0: `regions`, `media`, `categories`, `sources`, `places`, `articles` and the pivot tables `place_category`, `article_category`, `article_source`, `article_media`. All foreign keys use `ON DELETE RESTRICT`. Slugs are unique including soft-deleted rows, and `articles.overview_place_id` (a stored generated column with a unique index) allows only one live overview per place.

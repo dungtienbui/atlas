@@ -51,4 +51,22 @@ class Region extends Model
     {
         return $this->hasMany(Place::class);
     }
+
+    /**
+     * Ids of this region and all of its descendants.
+     *
+     * @return list<int>
+     */
+    public function selfAndDescendantIds(): array
+    {
+        $ids = [$this->id];
+        $frontier = [$this->id];
+
+        while ($frontier !== []) {
+            $frontier = Region::whereIn('parent_id', $frontier)->pluck('id')->all();
+            $ids = [...$ids, ...$frontier];
+        }
+
+        return $ids;
+    }
 }

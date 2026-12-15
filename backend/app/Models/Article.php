@@ -5,11 +5,13 @@ namespace App\Models;
 use App\Enums\ArticleType;
 use App\Enums\PublishStatus;
 use Database\Factories\ArticleFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 class Article extends Model
 {
@@ -89,5 +91,38 @@ class Article extends Model
     public function updater(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    /**
+     * Articles visible in the public API: the article and its place are both
+     * published and not soft-deleted (Content Model Specification 1.0, D1).
+     *
+     * @param  Builder<Article>  $query
+     */
+    public function scopePubliclyVisible(Builder $query): void
+    {
+        $query->where('status', PublishStatus::Published)
+            ->whereHas('place', fn (Builder $place) => $place->published());
+    }
+
+    /**
+     * Sources in citation order: sources cited in the content, ordered by their
+     * first citation marker ("[@" + source id), then uncited sources by title
+     * (Content Model Specification 1.0, D2).
+     *
+     * @return Collection<int, Source>
+     */
+    public function sourcesInCitationOrder(): Collection
+    {
+        preg_match_all('/\[@(\d+)(?:\s*,[^\]]*)?\]/', (string) $this->content, $matches);
+        $citationRank = array_flip(array_values(array_unique(array_map('intval', $matches[1]))));
+
+        [$cited, $uncited] = $this->sources->partition(
+            fn (Source $source) => isset($citationRank[$source->id]),
+        );
+
+        return $cited->sortBy(fn (Source $source) => $citationRank[$source->id])
+            ->concat($uncited->sortBy('title', SORT_NATURAL | SORT_FLAG_CASE))
+            ->values();
     }
 }
