@@ -57,7 +57,18 @@ cp .env.example .env         # VITE_API_BASE_URL=http://localhost:8000/api/v1
 npm run dev                  # http://localhost:5173
 ```
 
-The home page calls `GET /api/v1/health` and shows the API and database status.
+The home page is the Explore map: a full-screen map of Vietnam (React-Leaflet) with a floating panel on desktop and a bottom sheet on mobile. The panel also shows the API and database status from `GET /api/v1/health`.
+
+### Map tiles
+
+Tile URL and attribution come from `frontend/.env` (Architecture Specification v1.0, section 12.1):
+
+| Variable | Purpose |
+| --- | --- |
+| `VITE_MAP_TILE_URL` | Tile URL template, e.g. `https://{s}.example.com/{z}/{x}/{y}.png` |
+| `VITE_MAP_TILE_ATTRIBUTION` | Attribution HTML required by the provider, always shown on the map |
+
+Set both or neither. With neither, the app uses the public OpenStreetMap tiles, which are for local development only. Deployments use CARTO Voyager raster tiles with a CARTO API key (attribution "© OpenStreetMap contributors © CARTO"); never commit the key. Free CARTO usage is 1 million tile requests per month for commercial use.
 
 ## Verification commands
 
