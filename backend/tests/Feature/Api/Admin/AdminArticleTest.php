@@ -10,7 +10,6 @@ use App\Models\Place;
 use App\Models\Source;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class AdminArticleTest extends TestCase
@@ -21,7 +20,7 @@ class AdminArticleTest extends TestCase
     {
         parent::setUp();
 
-        Sanctum::actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->create(), 'sanctum');
     }
 
     /**
@@ -100,7 +99,7 @@ class AdminArticleTest extends TestCase
     {
         $article = Article::factory()->create([
             'excerpt' => null,
-            'content' => "Theo nguồn [@999]. ![Ảnh](media:777)",
+            'content' => 'Theo nguồn [@999]. ![Ảnh](media:777)',
             'cover_media_id' => Media::factory()->unlicensed()->create()->id,
         ]);
         $article->media()->attach(Media::factory()->unlicensed()->create(), ['role' => 'gallery']);

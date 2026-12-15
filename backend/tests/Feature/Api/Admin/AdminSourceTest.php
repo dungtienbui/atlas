@@ -6,7 +6,6 @@ use App\Models\Article;
 use App\Models\Source;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class AdminSourceTest extends TestCase
@@ -17,7 +16,7 @@ class AdminSourceTest extends TestCase
     {
         parent::setUp();
 
-        Sanctum::actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->create(), 'sanctum');
     }
 
     public function test_crud_source(): void

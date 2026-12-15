@@ -8,7 +8,6 @@ use App\Models\Category;
 use App\Models\Place;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class AdminCategoryTest extends TestCase
@@ -19,7 +18,7 @@ class AdminCategoryTest extends TestCase
     {
         parent::setUp();
 
-        Sanctum::actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->create(), 'sanctum');
     }
 
     public function test_lists_categories_by_name(): void

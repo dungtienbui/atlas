@@ -10,7 +10,6 @@ use App\Models\Place;
 use App\Models\Region;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class AdminPlaceTest extends TestCase
@@ -24,7 +23,7 @@ class AdminPlaceTest extends TestCase
         parent::setUp();
 
         $this->admin = User::factory()->create();
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'sanctum');
     }
 
     /**

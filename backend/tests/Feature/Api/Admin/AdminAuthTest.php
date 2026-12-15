@@ -4,6 +4,7 @@ namespace Tests\Feature\Api\Admin;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AdminAuthTest extends TestCase
@@ -51,7 +52,7 @@ class AdminAuthTest extends TestCase
         ];
     }
 
-    /** @dataProvider protectedRoutes */
+    #[DataProvider('protectedRoutes')]
     public function test_admin_routes_require_authentication(string $method, string $uri): void
     {
         $this->json($method, $uri)
