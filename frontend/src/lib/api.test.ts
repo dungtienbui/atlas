@@ -1,0 +1,84 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const fetchMock = vi.fn<typeof fetch>()
+
+/** Loads a fresh copy of the module so it reads the stubbed base URL. */
+async function loadApi(baseUrl = 'http://api.test/api/v1/') {
+  vi.stubEnv('VITE_API_BASE_URL', baseUrl)
+  vi.resetModules()
+  return import('./api')
+}
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+beforeEach(() => {
+  fetchMock.mockReset()
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+describe('apiGet', () => {
+  it('sends a GET with a JSON Accept header to the base URL without a double slash', async () => {
+    const { apiGet } = await loadApi()
+    fetchMock.mockResolvedValue(jsonResponse(200, { data: [] }))
+
+    await expect(apiGet('/places')).resolves.toEqual({ data: [] })
+
+    expect(fetchMock).toHaveBeenCalledOnce()
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('http://api.test/api/v1/places')
+    expect(init?.method).toBe('GET')
+    expect(init?.headers).toMatchObject({ Accept: 'application/json' })
+  })
+
+  it('throws ApiError with the Laravel error body on a non-2xx response', async () => {
+    const { apiGet, ApiError } = await loadApi()
+    fetchMock.mockResolvedValue(
+      jsonResponse(422, { message: 'Invalid.', errors: { q: ['Required.'] } }),
+    )
+
+    const error = await apiGet('/search').catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({
+      status: 422,
+      message: 'Invalid.',
+      body: { message: 'Invalid.', errors: { q: ['Required.'] } },
+    })
+  })
+
+  it('uses a generic message when the error body is not JSON', async () => {
+    const { apiGet } = await loadApi()
+    fetchMock.mockResolvedValue(new Response('<html>Bad gateway</html>', { status: 502 }))
+
+    await expect(apiGet('/health')).rejects.toMatchObject({
+      status: 502,
+      body: null,
+      message: 'Request failed with status 502',
+    })
+  })
+})
+
+describe('getHealth', () => {
+  it('calls GET /health and passes the abort signal through', async () => {
+    const { getHealth } = await loadApi()
+    const body = { data: { status: 'ok', database: 'ok' } }
+    fetchMock.mockResolvedValue(jsonResponse(200, body))
+    const controller = new AbortController()
+
+    await expect(getHealth(controller.signal)).resolves.toEqual(body)
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('http://api.test/api/v1/health')
+    expect(init?.signal).toBe(controller.signal)
+  })
+})

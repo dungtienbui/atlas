@@ -65,9 +65,21 @@ The home page calls `GET /api/v1/health` and shows the API and database status.
 | --- | --- | --- |
 | backend | `php artisan test` | Feature and unit tests (uses in-memory SQLite) |
 | backend | `./vendor/bin/pint --test` | PHP code style |
-| frontend | `npm run lint` | oxlint |
-| frontend | `npm run typecheck` | TypeScript |
+| frontend | `npm run lint` | ESLint (`eslint.config.js`: typescript-eslint, React Hooks, React Refresh) |
+| frontend | `npm run typecheck` | TypeScript 7 (`tsc -b`) |
+| frontend | `npm run test` | Unit tests with Vitest (`src/**/*.test.ts`) |
 | frontend | `npm run build` | Type check and production build |
+
+Run all of them before opening a pull request. There is no CI workflow yet; the checks are run locally.
+
+### TypeScript versions in the frontend
+
+TypeScript 7 has no JavaScript API yet, so typescript-eslint cannot use it. The frontend therefore installs two packages, as recommended in the TypeScript 7.0 release notes:
+
+- `typescript` is an alias of `@typescript/typescript6` (TypeScript 6.0 API), used only by ESLint.
+- `@typescript/native` is an alias of `typescript@7`, which provides the `tsc` command used by `typecheck` and `build`.
+
+Remove the alias once typescript-eslint supports TypeScript 7.
 
 ## API conventions
 
