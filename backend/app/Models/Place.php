@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PublishStatus;
 use Database\Factories\PlaceFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -79,5 +80,15 @@ class Place extends Model
     public function updater(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    /**
+     * Places visible in the public API: published and not soft-deleted.
+     *
+     * @param  Builder<Place>  $query
+     */
+    public function scopePublished(Builder $query): void
+    {
+        $query->where('status', PublishStatus::Published);
     }
 }
