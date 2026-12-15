@@ -11,6 +11,8 @@ info:
     - Prefix `/api/v1`, JSON, snake_case keys.
     - Public endpoints are read-only, unauthenticated, and return `published` content only.
       Draft or soft-deleted resources respond `404`.
+    - An article is public only when both the article and its place are `published`
+      and not soft-deleted (Content Model Specification 1.0, D1).
     - Public resources are addressed by `slug`; admin resources by `id`.
     - Lists are paginated with `page` / `per_page` (default 12, max 50).
     - Errors use the Laravel format `{ "message", "errors"? }`.
@@ -607,7 +609,10 @@ paths:
       summary: Publish an article
       description: |
         Requires excerpt, content, at least one source, and credit + license on every
-        attached media (cover and article_media). Sets published_at on first publish.
+        attached media (cover and article_media). Every `media:{media_id}` reference in
+        content must point to media attached to the article with role `inline`.
+        Sets published_at on first publish. The article is public only while its place
+        is also published.
       security: [ { sanctumSession: [] } ]
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       responses:
@@ -1116,8 +1121,12 @@ components:
       allOf:
         - $ref: '#/components/schemas/Image'
         - type: object
-          required: [role, position]
+          required: [media_id, role, position]
           properties:
+            media_id:
+              type: integer
+              format: int64
+              description: Media id; lets the frontend resolve `media:{media_id}` image references in content
             role: { type: string, enum: [gallery, inline] }
             position: { type: integer, minimum: 0 }
             caption: { type: string, nullable: true }
@@ -1129,7 +1138,11 @@ components:
           properties:
             content:
               type: string
-              description: Markdown; the frontend renders it without raw HTML
+              description: |
+                Markdown; the frontend renders it without raw HTML.
+                Inline images use standard Markdown image syntax with a `media:{media_id}` URL,
+                for example `![Mặt tiền Dinh Độc Lập](media:12)`. The frontend replaces each
+                reference with the matching entry in `media` (image, caption, credit, license).
             place:
               type: object
               required: [slug, name]
