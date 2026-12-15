@@ -26,7 +26,7 @@ function ResetViewButton({ onReset }: { onReset?: () => void }) {
   }, [])
 
   return (
-    <div className="leaflet-top leaflet-right" style={{ top: 88 }}>
+    <div className="leaflet-top leaflet-right atlas-reset-control">
       <div className="leaflet-control">
         <button
           ref={ref}
@@ -35,7 +35,7 @@ function ResetViewButton({ onReset }: { onReset?: () => void }) {
             map.fitBounds(VIETNAM_BOUNDS, getFitPadding(window.innerWidth))
             onReset?.()
           }}
-          className="min-h-11 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 shadow-sm hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+          className="min-h-11 rounded-[10px] bg-surface-raised px-3.5 text-sm font-semibold text-ink shadow-float hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           Về toàn Việt Nam
         </button>
@@ -53,7 +53,7 @@ export function MapView({ children, onResetView }: { children?: ReactNode; onRes
   const boundsOptions = useMemo(() => getFitPadding(window.innerWidth), [])
 
   return (
-    <div className="relative h-full w-full bg-slate-200">
+    <div className="atlas-map relative h-full w-full bg-surface-sunken">
       <MapContainer
         bounds={VIETNAM_BOUNDS}
         boundsOptions={boundsOptions}
@@ -83,7 +83,7 @@ export function MapView({ children, onResetView }: { children?: ReactNode; onRes
       {tileError && (
         <div
           role="status"
-          className="pointer-events-none absolute top-20 left-1/2 z-[1000] -translate-x-1/2 rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900 shadow lg:left-[calc(50%+208px)]"
+          className="pointer-events-none absolute top-20 left-1/2 z-[1000] -translate-x-1/2 rounded-[10px] bg-accent-tint px-3 py-2 text-sm text-accent-ink shadow-float lg:left-[calc(50%+212px)]"
         >
           Không tải được một phần bản đồ nền. Kiểm tra kết nối mạng.
         </div>

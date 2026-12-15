@@ -22,7 +22,7 @@ export function ArticlePage({ slug }: { slug: string }) {
   const gallery = article?.media.filter((item) => item.role === 'gallery').sort((a, b) => a.position - b.position)
 
   return (
-    <div className="min-h-dvh bg-white">
+    <div className="min-h-dvh bg-surface">
       <ContentHeader />
       <main className="mx-auto w-full max-w-[720px] px-4 py-6 lg:py-10">
         {query.isPending ? (
@@ -38,20 +38,20 @@ export function ArticlePage({ slug }: { slug: string }) {
           article && (
             <article className="flex flex-col gap-6">
               <header className="flex flex-col gap-2">
-                <nav aria-label="Đường dẫn" className="text-sm text-slate-600">
+                <nav aria-label="Đường dẫn" className="text-sm text-ink-muted">
                   <AppLink
                     href={placePath(article.place.slug)}
-                    className="rounded underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                    className="rounded underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     ← {article.place.name}
                   </AppLink>
                 </nav>
-                <p className="text-xs font-semibold tracking-wide text-emerald-800 uppercase">
+                <p className="text-xs font-semibold tracking-wide text-primary uppercase">
                   {ARTICLE_TYPE_LABEL[article.article_type]}
                   {article.categories.length > 0 && ` · ${article.categories.map((c) => c.name).join(', ')}`}
                 </p>
-                <h1 className="text-3xl font-bold tracking-tight text-slate-900 lg:text-4xl">{article.title}</h1>
-                <p className="text-sm text-slate-600">
+                <h1 className="text-3xl font-bold tracking-tight text-ink lg:text-4xl">{article.title}</h1>
+                <p className="text-sm text-ink-muted">
                   <time dateTime={article.published_at}>{formatDate(article.published_at)}</time>
                 </p>
               </header>
@@ -61,12 +61,12 @@ export function ArticlePage({ slug }: { slug: string }) {
               {article.content.trim() ? (
                 <ArticleMarkdown content={article.content} sources={article.sources} media={article.media} />
               ) : (
-                <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-700">Bài viết chưa có nội dung.</p>
+                <p className="rounded-xl bg-surface-sunken p-3 text-sm text-ink-soft">Bài viết chưa có nội dung.</p>
               )}
 
               {gallery && gallery.length > 0 && (
                 <section aria-labelledby="gallery-heading" className="flex flex-col gap-3">
-                  <h2 id="gallery-heading" className="text-xl font-semibold text-slate-900">
+                  <h2 id="gallery-heading" className="text-xl font-semibold text-ink">
                     Thư viện ảnh
                   </h2>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -77,8 +77,8 @@ export function ArticlePage({ slug }: { slug: string }) {
                 </section>
               )}
 
-              <section aria-labelledby="sources-heading" className="flex flex-col gap-3 border-t border-slate-200 pt-6">
-                <h2 id="sources-heading" className="text-xl font-semibold text-slate-900">
+              <section aria-labelledby="sources-heading" className="flex flex-col gap-3 border-t border-line pt-6">
+                <h2 id="sources-heading" className="text-xl font-semibold text-ink">
                   Nguồn tham khảo
                 </h2>
                 <SourceList sources={article.sources} anchorId={sourceAnchorId} />

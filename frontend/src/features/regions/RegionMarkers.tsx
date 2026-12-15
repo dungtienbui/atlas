@@ -18,7 +18,7 @@ function escapeHtml(text: string): string {
 function regionIcon(name: string) {
   return divIcon({
     className: REGION_MARKER_CLASS_NAME,
-    html: `<span aria-hidden="true" class="inline-flex min-h-11 -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap rounded-full border-2 border-white bg-emerald-800 px-4 text-sm font-semibold text-white shadow-md">${escapeHtml(name)}</span>`,
+    html: `<span aria-hidden="true" class="inline-flex min-h-11 -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap rounded-full border-2 border-white bg-primary px-4 text-sm font-semibold text-white shadow-md">${escapeHtml(name)}</span>`,
     iconSize: [0, 0],
     iconAnchor: [0, 0],
   })

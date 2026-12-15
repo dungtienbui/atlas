@@ -51,7 +51,7 @@ export function ArticleMarkdown({ content, sources, media }: ArticleMarkdownProp
           )
         }
         // Only images attached to the article are shown; other URLs are not loaded.
-        return alt ? <span className="text-sm text-slate-500 italic">[Ảnh: {alt}]</span> : null
+        return alt ? <span className="text-sm text-ink-muted italic">[Ảnh: {alt}]</span> : null
       },
       a: ({ href, title, children }) => {
         const number = citationNumber(href)
@@ -64,7 +64,7 @@ export function ArticleMarkdown({ content, sources, media }: ArticleMarkdownProp
                 href={href}
                 title={title ?? source?.title}
                 aria-label={label}
-                className="rounded px-0.5 font-semibold text-emerald-800 no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                className="rounded px-0.5 font-semibold text-primary no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 [{number}]
               </a>
@@ -78,29 +78,29 @@ export function ArticleMarkdown({ content, sources, media }: ArticleMarkdownProp
             title={title}
             target={external ? '_blank' : undefined}
             rel={external ? 'noopener noreferrer' : undefined}
-            className="font-medium text-emerald-800 underline underline-offset-2 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+            className="font-medium text-primary underline underline-offset-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             {children}
           </a>
         )
       },
-      h1: ({ children }) => <h2 className="mt-8 mb-3 text-2xl font-bold text-slate-900">{children}</h2>,
-      h2: ({ children }) => <h2 className="mt-8 mb-3 text-2xl font-bold text-slate-900">{children}</h2>,
-      h3: ({ children }) => <h3 className="mt-6 mb-2 text-xl font-semibold text-slate-900">{children}</h3>,
-      h4: ({ children }) => <h4 className="mt-5 mb-2 text-lg font-semibold text-slate-900">{children}</h4>,
+      h1: ({ children }) => <h2 className="mt-8 mb-3 text-2xl font-bold text-ink">{children}</h2>,
+      h2: ({ children }) => <h2 className="mt-8 mb-3 text-2xl font-bold text-ink">{children}</h2>,
+      h3: ({ children }) => <h3 className="mt-6 mb-2 text-xl font-semibold text-ink">{children}</h3>,
+      h4: ({ children }) => <h4 className="mt-5 mb-2 text-lg font-semibold text-ink">{children}</h4>,
       ul: ({ children }) => <ul className="my-4 list-disc space-y-1 pl-6 leading-7">{children}</ul>,
       ol: ({ children }) => <ol className="my-4 list-decimal space-y-1 pl-6 leading-7">{children}</ol>,
       blockquote: ({ children }) => (
-        <blockquote className="my-4 border-l-4 border-emerald-800/40 pl-4 text-slate-700 italic">{children}</blockquote>
+        <blockquote className="my-4 border-l-4 border-primary/40 pl-4 text-ink-soft italic">{children}</blockquote>
       ),
-      code: ({ children }) => <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-sm">{children}</code>,
-      pre: ({ children }) => <pre className="my-4 overflow-x-auto rounded-lg bg-slate-100 p-4 text-sm">{children}</pre>,
-      hr: () => <hr className="my-8 border-slate-200" />,
+      code: ({ children }) => <code className="rounded bg-surface-sunken px-1 py-0.5 font-mono text-sm">{children}</code>,
+      pre: ({ children }) => <pre className="my-4 overflow-x-auto rounded-lg bg-surface-sunken p-4 text-sm">{children}</pre>,
+      hr: () => <hr className="my-8 border-line" />,
     } satisfies Components
   }, [media, sources])
 
   return (
-    <div className="text-base text-slate-800">
+    <div className="text-base text-ink">
       <Markdown components={components} urlTransform={urlTransform} skipHtml>
         {markdown}
       </Markdown>
@@ -119,32 +119,32 @@ const SOURCE_TYPE_LABEL: Record<Source['source_type'], string> = {
 /** Numbered source list at the end of an article; numbers match the citations. */
 export function SourceList({ sources, anchorId }: { sources: Source[]; anchorId: (index: number) => string }) {
   if (sources.length === 0) {
-    return <p className="text-sm text-slate-600">Bài viết chưa có nguồn tham khảo.</p>
+    return <p className="text-sm text-ink-muted">Bài viết chưa có nguồn tham khảo.</p>
   }
 
   return (
-    <ol className="flex flex-col gap-2 text-sm text-slate-700">
+    <ol className="flex flex-col gap-2 text-sm text-ink-soft">
       {sources.map((source, index) => {
         const details: ReactNode[] = [SOURCE_TYPE_LABEL[source.source_type]]
         if (source.publisher) details.push(source.publisher)
         if (source.published_at) details.push(source.published_at)
         return (
-          <li key={source.id} id={anchorId(index)} className="flex scroll-mt-20 gap-2 target:bg-emerald-50">
-            <span className="w-8 shrink-0 font-semibold text-slate-900">[{index + 1}]</span>
+          <li key={source.id} id={anchorId(index)} className="flex scroll-mt-20 gap-2 target:bg-primary-tint">
+            <span className="w-8 shrink-0 font-semibold text-ink">[{index + 1}]</span>
             <span>
               {source.url ? (
                 <a
                   href={source.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-emerald-800 underline underline-offset-2 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                  className="font-medium text-primary underline underline-offset-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {source.title}
                 </a>
               ) : (
-                <span className="font-medium text-slate-900">{source.title}</span>
+                <span className="font-medium text-ink">{source.title}</span>
               )}
-              <span className="text-slate-600"> · {details.join(' · ')}</span>
+              <span className="text-ink-muted"> · {details.join(' · ')}</span>
             </span>
           </li>
         )

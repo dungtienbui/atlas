@@ -28,7 +28,7 @@ export function CreditedImage({ image, caption, imageClassName = '', loading = '
         <div
           role="img"
           aria-label={image.alt_text ?? caption ?? 'Ảnh không tải được'}
-          className={`w-full rounded-xl bg-slate-200 ${imageClassName || 'aspect-video'}`}
+          className={`w-full rounded-xl bg-surface-sunken ${imageClassName || 'aspect-video'}`}
         />
       ) : (
         <img
@@ -38,17 +38,17 @@ export function CreditedImage({ image, caption, imageClassName = '', loading = '
           height={image.height ?? undefined}
           loading={loading}
           onError={() => setFailed(true)}
-          className={`h-auto w-full rounded-xl bg-slate-200 object-cover ${imageClassName}`}
+          className={`h-auto w-full rounded-xl bg-surface-sunken object-cover ${imageClassName}`}
         />
       )}
-      <figcaption className="text-xs text-slate-600">
-        {caption && <span className="block text-sm text-slate-700">{caption}</span>}
+      <figcaption className="text-xs text-ink-muted">
+        {caption && <span className="block text-sm text-ink-soft">{caption}</span>}
         {image.source_url ? (
           <a
             href={image.source_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+            className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             {credit}
           </a>

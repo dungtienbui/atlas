@@ -17,6 +17,6 @@ export const MARKER_CLASS_NAME = 'atlas-marker'
  * name is set on the focusable marker element itself.
  */
 export function markerHtml(selected: boolean): string {
-  const colour = selected ? 'bg-orange-500' : 'bg-emerald-800'
-  return `<span aria-hidden="true" class="block h-full w-full rounded-full border-2 border-white shadow-md ${colour}"></span>`
+  const style = selected ? 'border-4 bg-accent' : 'border-[3px] bg-primary'
+  return `<span aria-hidden="true" class="block box-border h-full w-full rounded-full border-white shadow-[0_2px_8px_rgba(28,36,32,0.3)] ${style}"></span>`
 }
