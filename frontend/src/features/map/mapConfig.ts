@@ -36,10 +36,14 @@ export const SHEET_HEIGHT = 112
 const EDGE = 16
 
 /**
- * Padding used when fitting Vietnam into the viewport, so the country is not
+ * Padding used when fitting Vietnam or a place into the viewport, so it is not
  * hidden behind the panel (desktop) or the bottom sheet (mobile).
+ * `sheetHeight` is the part of the map the mobile bottom sheet covers.
  */
-export function getFitPadding(viewportWidth: number): {
+export function getFitPadding(
+  viewportWidth: number,
+  sheetHeight: number = SHEET_HEIGHT,
+): {
   paddingTopLeft: PointTuple
   paddingBottomRight: PointTuple
 } {
@@ -51,7 +55,7 @@ export function getFitPadding(viewportWidth: number): {
   }
   return {
     paddingTopLeft: [EDGE, EDGE],
-    paddingBottomRight: [EDGE, SHEET_HEIGHT + EDGE],
+    paddingBottomRight: [EDGE, sheetHeight + EDGE],
   }
 }
 

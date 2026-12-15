@@ -86,6 +86,11 @@ describe('getFitPadding', () => {
     expect(paddingBottomRight[1]).toBeGreaterThan(paddingTopLeft[1])
   })
 
+  it('uses the given bottom sheet height on mobile and ignores it on desktop', () => {
+    expect(getFitPadding(375, 400).paddingBottomRight[1]).toBe(416)
+    expect(getFitPadding(1280, 400)).toEqual(getFitPadding(1280))
+  })
+
   it('switches layout at the desktop breakpoint', () => {
     expect(getFitPadding(DESKTOP_MIN_WIDTH - 1)).not.toEqual(getFitPadding(DESKTOP_MIN_WIDTH))
   })

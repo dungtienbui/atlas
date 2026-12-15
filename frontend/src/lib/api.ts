@@ -50,3 +50,73 @@ export interface HealthResponse {
 export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return apiGet<HealthResponse>('/health', { signal })
 }
+
+/** Pagination envelope (OpenAPI schema `PaginatedEnvelope`). */
+export interface Paginated<T> {
+  data: T[]
+  meta: {
+    current_page: number
+    per_page: number
+    last_page: number
+    total: number
+  }
+  links?: {
+    first?: string | null
+    last?: string | null
+    prev?: string | null
+    next?: string | null
+  }
+}
+
+/** OpenAPI schema `Image`. */
+export interface ApiImage {
+  url: string
+  alt_text: string | null
+  width?: number | null
+  height?: number | null
+  credit: string
+  license: string
+  source_url?: string | null
+}
+
+/** OpenAPI schema `CategoryRef`. */
+export interface CategoryRef {
+  slug: string
+  name: string
+}
+
+/** OpenAPI schema `PlaceSummary`: fields for map markers and the explore list. */
+export interface PlaceSummary {
+  slug: string
+  name: string
+  short_description: string
+  coordinates: { latitude: number; longitude: number }
+  cover: ApiImage | null
+  categories: CategoryRef[]
+}
+
+export interface ListPlacesParams {
+  region?: string
+  category?: string
+  /** "south,west,north,east" in decimal degrees. */
+  bbox?: string
+  page?: number
+  perPage?: number
+}
+
+/** Builds the query string for GET /api/v1/places, leaving out unset values. */
+export function buildPlacesQuery(params: ListPlacesParams): string {
+  const query = new URLSearchParams()
+  if (params.region) query.set('region', params.region)
+  if (params.category) query.set('category', params.category)
+  if (params.bbox) query.set('bbox', params.bbox)
+  if (params.page !== undefined) query.set('page', String(params.page))
+  if (params.perPage !== undefined) query.set('per_page', String(params.perPage))
+  const text = query.toString()
+  return text ? `?${text}` : ''
+}
+
+/** GET /api/v1/places (OpenAPI operationId `listPlaces`). Only published places are returned. */
+export function listPlaces(params: ListPlacesParams, signal?: AbortSignal): Promise<Paginated<PlaceSummary>> {
+  return apiGet<Paginated<PlaceSummary>>(`/places${buildPlacesQuery(params)}`, { signal })
+}

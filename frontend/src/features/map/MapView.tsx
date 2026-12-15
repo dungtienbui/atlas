@@ -1,6 +1,6 @@
 import 'leaflet/dist/leaflet.css'
 import { DomEvent } from 'leaflet'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { MapContainer, TileLayer, ZoomControl, useMap } from 'react-leaflet'
 import {
   MAX_BOUNDS,
@@ -41,7 +41,8 @@ function ResetViewButton() {
   )
 }
 
-export function MapView() {
+/** Explore map. `children` are rendered inside the map (for example place markers). */
+export function MapView({ children }: { children?: ReactNode }) {
   const [tileError, setTileError] = useState(false)
   const boundsOptions = useMemo(() => getFitPadding(window.innerWidth), [])
 
@@ -70,6 +71,7 @@ export function MapView() {
         />
         <ZoomControl position="topright" />
         <ResetViewButton />
+        {children}
       </MapContainer>
 
       {tileError && (

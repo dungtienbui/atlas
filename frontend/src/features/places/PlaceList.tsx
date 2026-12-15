@@ -1,0 +1,200 @@
+import { useEffect, useRef, useState } from 'react'
+import type { PlaceSummary } from '../../lib/api'
+import { DESKTOP_MIN_WIDTH } from '../map/mapConfig'
+import { shouldScrollList, type SelectionState } from './selection'
+
+function PlaceThumbnail({ place }: { place: PlaceSummary }) {
+  const [failed, setFailed] = useState(false)
+  const cover = place.cover
+
+  if (!cover || failed) {
+    return <div className="size-16 shrink-0 rounded-lg bg-slate-200" aria-hidden="true" />
+  }
+
+  return (
+    <img
+      src={cover.url}
+      alt={cover.alt_text ?? ''}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className="size-16 shrink-0 rounded-lg bg-slate-200 object-cover"
+    />
+  )
+}
+
+interface PlaceCardProps {
+  place: PlaceSummary
+  selected: boolean
+  onSelect: (slug: string) => void
+}
+
+function PlaceCard({ place, selected, onSelect }: PlaceCardProps) {
+  const category = place.categories[0]?.name
+
+  return (
+    <button
+      type="button"
+      data-place-slug={place.slug}
+      aria-current={selected ? 'true' : undefined}
+      onClick={() => onSelect(place.slug)}
+      className={`flex min-h-11 w-full items-center gap-3 rounded-xl border-2 p-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 ${
+        selected ? 'border-emerald-800 bg-emerald-50' : 'border-transparent bg-white hover:bg-slate-50'
+      }`}
+    >
+      <PlaceThumbnail place={place} />
+      <span className="flex min-w-0 flex-col">
+        {category && (
+          <span className="text-xs font-semibold tracking-wide text-emerald-800 uppercase">{category}</span>
+        )}
+        <span className="truncate text-sm font-semibold text-slate-900">{place.name}</span>
+        <span className="truncate text-sm text-slate-600">{place.short_description}</span>
+      </span>
+    </button>
+  )
+}
+
+function SkeletonCards() {
+  return (
+    <ul aria-hidden="true" className="flex flex-col gap-2">
+      {Array.from({ length: 4 }, (_, i) => (
+        <li key={i} className="flex items-center gap-3 p-2">
+          <div className="size-16 shrink-0 animate-pulse rounded-lg bg-slate-200" />
+          <div className="flex flex-1 flex-col gap-2">
+            <div className="h-3 w-1/3 animate-pulse rounded bg-slate-200" />
+            <div className="h-4 w-2/3 animate-pulse rounded bg-slate-200" />
+            <div className="h-3 w-full animate-pulse rounded bg-slate-200" />
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+interface PaginationProps {
+  page: number
+  lastPage: number
+  disabled: boolean
+  onPageChange: (page: number) => void
+}
+
+function Pagination({ page, lastPage, disabled, onPageChange }: PaginationProps) {
+  if (lastPage <= 1) {
+    return null
+  }
+  const buttonClass =
+    'min-h-11 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800'
+
+  return (
+    <nav aria-label="Phân trang danh sách địa điểm" className="flex items-center justify-between gap-2 pt-2">
+      <button type="button" className={buttonClass} disabled={disabled || page <= 1} onClick={() => onPageChange(page - 1)}>
+        Trước
+      </button>
+      <span className="text-sm text-slate-600">
+        Trang {page} / {lastPage}
+      </span>
+      <button
+        type="button"
+        className={buttonClass}
+        disabled={disabled || page >= lastPage}
+        onClick={() => onPageChange(page + 1)}
+      >
+        Sau
+      </button>
+    </nav>
+  )
+}
+
+export interface PlaceListProps {
+  places: PlaceSummary[] | undefined
+  page: number
+  lastPage: number
+  isPending: boolean
+  isFetching: boolean
+  error: Error | null
+  selection: SelectionState
+  onSelect: (slug: string) => void
+  onRetry: () => void
+  onPageChange: (page: number) => void
+}
+
+/** Explore list with loading, empty and error states (UI Specification 1.0, §4.1 and §5). */
+export function PlaceList({
+  places,
+  page,
+  lastPage,
+  isPending,
+  isFetching,
+  error,
+  selection,
+  onSelect,
+  onRetry,
+  onPageChange,
+}: PlaceListProps) {
+  const listRef = useRef<HTMLUListElement>(null)
+
+  useEffect(() => {
+    // A place picked on the map (or from the URL) is scrolled into view in the list.
+    if (!shouldScrollList(selection) || !selection.slug) {
+      return
+    }
+    const card = listRef.current?.querySelector<HTMLElement>(`[data-place-slug="${CSS.escape(selection.slug)}"]`)
+    card?.scrollIntoView({
+      block: window.innerWidth >= DESKTOP_MIN_WIDTH ? 'nearest' : 'start',
+      behavior: 'smooth',
+    })
+  }, [selection, places])
+
+  if (isPending) {
+    return (
+      <div role="status" aria-label="Đang tải danh sách địa điểm">
+        <SkeletonCards />
+      </div>
+    )
+  }
+
+  if (error && !places) {
+    return (
+      <div role="alert" className="flex flex-col items-start gap-2 rounded-xl bg-red-50 p-3">
+        <p className="text-sm text-red-800">Không tải được danh sách địa điểm. {error.message}</p>
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={isFetching}
+          className="min-h-11 rounded-md bg-emerald-800 px-4 text-sm font-medium text-white hover:bg-emerald-900 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+        >
+          {isFetching ? 'Đang thử lại…' : 'Thử lại'}
+        </button>
+      </div>
+    )
+  }
+
+  if (!places || places.length === 0) {
+    return <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-700">Chưa có địa điểm trong vùng này.</p>
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {error && (
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-xl bg-red-50 p-2 text-sm text-red-800">
+          <span>Không tải được trang này.</span>
+          <button
+            type="button"
+            onClick={onRetry}
+            disabled={isFetching}
+            className="min-h-11 rounded-md px-3 font-medium underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-emerald-800"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
+      <ul ref={listRef} className="flex flex-col gap-1" aria-busy={isFetching}>
+        {places.map((place) => (
+          <li key={place.slug}>
+            <PlaceCard place={place} selected={place.slug === selection.slug} onSelect={onSelect} />
+          </li>
+        ))}
+      </ul>
+      <Pagination page={page} lastPage={lastPage} disabled={isFetching} onPageChange={onPageChange} />
+    </div>
+  )
+}

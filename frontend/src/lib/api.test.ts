@@ -82,3 +82,34 @@ describe('getHealth', () => {
     expect(init?.signal).toBe(controller.signal)
   })
 })
+
+describe('listPlaces', () => {
+  it('calls GET /places with only the given filters', async () => {
+    const { listPlaces } = await loadApi()
+    const body = {
+      data: [],
+      meta: { current_page: 2, per_page: 12, last_page: 2, total: 13 },
+      links: {},
+    }
+    fetchMock.mockResolvedValue(jsonResponse(200, body))
+
+    await expect(listPlaces({ region: 'ho-chi-minh', page: 2, perPage: 12 })).resolves.toEqual(body)
+
+    const [url] = fetchMock.mock.calls[0]
+    expect(url).toBe('http://api.test/api/v1/places?region=ho-chi-minh&page=2&per_page=12')
+  })
+})
+
+describe('buildPlacesQuery', () => {
+  it('returns an empty string when no filter is set', async () => {
+    const { buildPlacesQuery } = await loadApi()
+    expect(buildPlacesQuery({})).toBe('')
+  })
+
+  it('encodes bbox and category', async () => {
+    const { buildPlacesQuery } = await loadApi()
+    expect(buildPlacesQuery({ category: 'history', bbox: '10.7,106.6,10.8,106.7' })).toBe(
+      '?category=history&bbox=10.7%2C106.6%2C10.8%2C106.7',
+    )
+  })
+})
