@@ -14,7 +14,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Sanctum SPA auth: requests from SANCTUM_STATEFUL_DOMAINS get session + CSRF middleware.
+        $middleware->statefulApi();
+
+        // API guests get a JSON 401 instead of a redirect to a non-existent login route.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

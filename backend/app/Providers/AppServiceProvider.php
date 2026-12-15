@@ -24,5 +24,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Public read-only API: 120 requests per minute per client IP.
         RateLimiter::for('public-api', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));
+
+        // Admin login: 5 attempts per minute per email + IP.
+        RateLimiter::for('admin-login', fn (Request $request) => Limit::perMinute(5)
+            ->by(strtolower((string) $request->input('email')).'|'.$request->ip()));
     }
 }

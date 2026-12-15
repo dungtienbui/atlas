@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\AuthController as AdminAuthController;
+use App\Http\Controllers\Api\V1\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\V1\ArticleController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -26,5 +28,20 @@ Route::prefix('v1')->group(function () {
 
         Route::get('categories', [CategoryController::class, 'index']);
         Route::get('categories/{slug}', [CategoryController::class, 'show']);
+    });
+
+    // CMS admin API: Sanctum SPA session (docs/api/openapi.yaml, sanctumSession).
+    Route::prefix('admin')->group(function () {
+        Route::post('auth/login', [AdminAuthController::class, 'login'])->middleware('throttle:admin-login');
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('auth/logout', [AdminAuthController::class, 'logout']);
+            Route::get('auth/me', [AdminAuthController::class, 'me']);
+
+            Route::get('categories', [AdminCategoryController::class, 'index']);
+            Route::post('categories', [AdminCategoryController::class, 'store']);
+            Route::put('categories/{id}', [AdminCategoryController::class, 'update'])->whereNumber('id');
+            Route::delete('categories/{id}', [AdminCategoryController::class, 'destroy'])->whereNumber('id');
+        });
     });
 });

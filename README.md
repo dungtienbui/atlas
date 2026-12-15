@@ -72,6 +72,14 @@ Sample coordinates are approximate and the texts are placeholders; the real cont
 
 `FRONTEND_URL` in `backend/.env` is the origin allowed by CORS (default `http://localhost:5173`).
 
+### Admin API (CMS)
+
+`/api/v1/admin/*` uses a Laravel Sanctum SPA session (cookie + `X-XSRF-TOKEN`). The SPA calls `GET /sanctum/csrf-cookie`, then `POST /api/v1/admin/auth/login`, and sends later requests with credentials. Without a session every admin route returns `401`. There is no public registration.
+
+- `SANCTUM_STATEFUL_DOMAINS` in `backend/.env` lists the frontend hosts that get the session (default `localhost:5173,127.0.0.1:5173`). CORS allows credentials for `FRONTEND_URL`.
+- Create the first admin with `php artisan atlas:create-admin admin@example.com --name="Admin"`. The password (at least 12 characters) is typed at the prompt and is never stored in the repository.
+- Login is limited to 5 attempts per minute per email and IP.
+
 ## 3. Frontend
 
 ```bash
