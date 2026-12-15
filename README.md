@@ -66,9 +66,10 @@ Migrations in `backend/database/migrations` follow Database Design Specification
 | --- | --- | --- |
 | `RegionSeeder` | all | Việt Nam (`viet-nam`, country) and TP. Hồ Chí Minh (`ho-chi-minh`, province) with map center and zoom |
 | `CategorySeeder` | all | History, Geography, Culture, Architecture, Nature |
+| `UserSeeder` | `local`, `testing` | CMS login `test@example.com` / `password`; refuses to run in any other environment |
 | `HcmcContentSeeder` | `local`, `testing` | 9 places in TP.HCM, 9 overview and 12 detail articles, 30 sources, all published, no images |
 
-`HcmcContentSeeder` loads the drafts from Work Item 00024 (Notion "3. Nội dung soạn sẵn"). Each article body is a Markdown file in `backend/database/seeders/content/hcmc/{slug}.md` that cites sources by draft code (`[@S5]`). The seeder swaps each code for the real source id and attaches the cited sources. The texts are unedited drafts, and coordinates and addresses are approximate. Create an admin with `atlas:create-admin` to open the CMS.
+`HcmcContentSeeder` loads the drafts from Work Item 00024 (Notion "3. Nội dung soạn sẵn"). Each article body is a Markdown file in `backend/database/seeders/content/hcmc/{slug}.md` that cites sources by draft code (`[@S5]`). The seeder swaps each code for the real source id and attaches the cited sources. The texts are unedited drafts, and coordinates and addresses are approximate. Outside local, create admins with `atlas:create-admin`.
 
 `FRONTEND_URL` in `backend/.env` is the origin allowed by CORS (default `http://localhost:5173`).
 
