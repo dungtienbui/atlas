@@ -1,13 +1,13 @@
 # Atlas CMS — hướng dẫn thao tác
 
-CMS nằm ở `/admin` của frontend (ví dụ `http://localhost:5173/admin`). Quy tắc nội dung theo **Atlas — Content Model Specification 1.0** (Notion).
+CMS là app riêng trong `frontend_admin/`, chạy ở `/admin` (local: `http://localhost:5174/admin/`; production: `https://<domain>/admin/`). Quy tắc nội dung theo **Atlas — Content Model Specification 1.0** (Notion).
 
 ## 1. Chuẩn bị
 
-1. Chạy backend và frontend theo README.
+1. Chạy backend và `frontend_admin` theo README (chạy thêm `frontend_client` nếu muốn bấm "Xem trên trang").
 2. Tạo tài khoản quản trị: `php artisan atlas:create-admin admin@example.com --name="Admin"` (nhập mật khẩu ≥ 12 ký tự).
 3. Tạo liên kết lưu ảnh: `php artisan storage:link` (ảnh tải lên nằm ở `storage/app/public/media`). PHP mặc định chỉ nhận tệp ≤ 2 MB: để tải được ảnh tới 5 MB khi chạy local, đặt `upload_max_filesize = 6M` và `post_max_size = 8M` trong `php.ini` (xem đường dẫn bằng `php --ini`), rồi chạy lại `php artisan serve`.
-4. Mở `/admin`, đăng nhập. Phiên đăng nhập dùng cookie Sanctum; `SANCTUM_STATEFUL_DOMAINS` phải có host của frontend.
+4. Mở `/admin`, đăng nhập. Phiên đăng nhập dùng cookie Sanctum; `SANCTUM_STATEFUL_DOMAINS` phải có host của CMS (local: `localhost:5174`).
 
 ## 2. Thứ tự nhập nội dung
 

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type FormEvent } from 'react'
 import { AppLink } from '../../app/AppLink'
 import { useNavigate } from '../../app/navigation'
-import { articlePath } from '../../app/routes'
+import { articlePath } from '../../app/publicLinks'
 import type { ArticleMedia, ArticleType } from '../../lib/api'
 import {
   adminApi,
