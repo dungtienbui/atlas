@@ -104,6 +104,10 @@ Tile URL and attribution come from `frontend/.env` (Architecture Specification v
 
 Set both or neither. With neither, the app uses the public OpenStreetMap tiles, which are for local development only. Deployments use CARTO Voyager raster tiles with a CARTO API key (attribution "© OpenStreetMap contributors © CARTO"); never commit the key. Free CARTO usage is 1 million tile requests per month for commercial use.
 
+## Production deploy
+
+Production runs on one Ubuntu VPS with Nginx, PHP-FPM and MySQL 8, frontend and API on the same domain over HTTPS. Nginx config, production env templates and the deploy, rollback, backup and restore scripts are in [`deploy/`](deploy/); the step-by-step guide (Vietnamese) is [docs/deploy.md](docs/deploy.md).
+
 ## Verification commands
 
 | App | Command | What it checks |
