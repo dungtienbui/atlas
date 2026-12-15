@@ -80,6 +80,8 @@ Sample coordinates are approximate and the texts are placeholders; the real cont
 - Create the first admin with `php artisan atlas:create-admin admin@example.com --name="Admin"`. The password (at least 12 characters) is typed at the prompt and is never stored in the repository.
 - Login is limited to 5 attempts per minute per email and IP.
 
+The CMS UI is at `/admin` in the frontend: places, articles (Markdown editor with live preview and publish checks), sources and media. Admin endpoints: `/api/v1/admin/{regions,places,articles,sources,media}` plus `publish`/`unpublish` for places and articles (docs/api/openapi.yaml). Run `php artisan storage:link` once so uploaded images are served from `/storage`. Step-by-step guide (Vietnamese): [docs/cms-guide.md](docs/cms-guide.md).
+
 ## 3. Frontend
 
 ```bash
