@@ -12,3 +12,7 @@ export function placePath(slug: string): string {
 export function articlePath(slug: string): string {
   return `${PUBLIC_SITE_URL}/articles/${encodeURIComponent(slug)}`
 }
+
+export function homePath(): string {
+  return `${PUBLIC_SITE_URL}/`
+}
