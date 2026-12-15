@@ -69,8 +69,9 @@ Migrations in `backend/database/migrations` follow Database Design Specification
 | `CategorySeeder` | all | History, Geography, Culture, Architecture, Nature |
 | `UserSeeder` | `local`, `testing` | CMS login `test@example.com` / `password`; refuses to run in any other environment |
 | `HcmcContentSeeder` | `local`, `testing` | 9 places in TP.HCM, 9 overview and 12 detail articles, 30 sources, all published, no images |
+| `HanoiContentSeeder` | `local`, `testing` | Hà Nội trial: the `ha-noi` region, 5 places, 5 overview articles, 11 sources, all published, no images |
 
-`HcmcContentSeeder` loads the drafts from Work Item 00024 (Notion "3. Nội dung soạn sẵn"). Each article body is a Markdown file in `backend/database/seeders/content/hcmc/{slug}.md` that cites sources by draft code (`[@S5]`). The seeder swaps each code for the real source id and attaches the cited sources. The texts are unedited drafts, and coordinates and addresses are approximate. Outside local, create admins with `atlas:create-admin`.
+`HcmcContentSeeder` loads the drafts from Work Item 00024 (Notion "3. Nội dung soạn sẵn"). Each article body is a Markdown file in `backend/database/seeders/content/hcmc/{slug}.md` that cites sources by draft code (`[@S5]`). The seeder swaps each code for the real source id and attaches the cited sources. The texts are unedited drafts, and coordinates and addresses are approximate. `HanoiContentSeeder` works the same way with `content/hanoi/` and codes such as `[@H1]`. Hà Nội is outside the approved MVP scope, so its region is created by this seeder instead of `RegionSeeder`. Both share `CityContentSeeder`. Outside local, create admins with `atlas:create-admin`.
 
 `FRONTEND_URL` in `backend/.env` lists the origins allowed by CORS (default `http://localhost:5173,http://localhost:5174`: the public site and the CMS).
 
