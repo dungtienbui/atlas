@@ -1,6 +1,8 @@
 import { divIcon, latLngBounds, type Marker as LeafletMarker } from 'leaflet'
 import { useEffect, useMemo, useRef } from 'react'
 import { Marker, Popup, useMap } from 'react-leaflet'
+import { AppLink } from '../../app/AppLink'
+import { placePath } from '../../app/routes'
 import type { PlaceSummary } from '../../lib/api'
 import { DESKTOP_MIN_WIDTH, getFitPadding } from '../map/mapConfig'
 import { sheetCoverHeight, type SheetLevel } from './bottomSheet'
@@ -64,6 +66,12 @@ function PlaceMarker({ place, selected, onSelect }: PlaceMarkerProps) {
             <p className="m-0 text-xs font-semibold tracking-wide text-emerald-800 uppercase">{category}</p>
           )}
           <p className="m-0 text-sm font-semibold text-slate-900">{place.name}</p>
+          <AppLink
+            href={placePath(place.slug)}
+            className="mt-1 inline-block rounded text-sm font-medium text-emerald-800 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+          >
+            Xem chi tiết →
+          </AppLink>
         </div>
       </Popup>
     </Marker>

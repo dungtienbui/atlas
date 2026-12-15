@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { AppLink } from '../../app/AppLink'
+import { placePath } from '../../app/routes'
 import type { PlaceSummary } from '../../lib/api'
 import { DESKTOP_MIN_WIDTH } from '../map/mapConfig'
 import { shouldScrollList, type SelectionState } from './selection'
@@ -207,8 +209,16 @@ export function PlaceList({
       )}
       <ul ref={listRef} className="flex flex-col gap-1" aria-busy={isFetching}>
         {places.map((place) => (
-          <li key={place.slug}>
+          <li key={place.slug} className="flex flex-col">
             <PlaceCard place={place} selected={place.slug === selection.slug} onSelect={onSelect} />
+            {place.slug === selection.slug && (
+              <AppLink
+                href={placePath(place.slug)}
+                className="flex min-h-11 items-center self-end rounded px-2 text-sm font-medium text-emerald-800 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+              >
+                Xem chi tiết →
+              </AppLink>
+            )}
           </li>
         ))}
       </ul>

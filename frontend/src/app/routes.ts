@@ -1,0 +1,34 @@
+import { parseExploreRoute, type ExploreRoute } from '../features/regions/route'
+
+/**
+ * Public routes (UI Specification 1.0, §2). Explore routes come from
+ * `features/regions/route.ts`; Work Item 00010 adds the place and article pages.
+ */
+export type AppRoute =
+  | Exclude<ExploreRoute, { kind: 'not-found' }>
+  | { kind: 'place'; slug: string }
+  | { kind: 'article'; slug: string }
+  | { kind: 'not-found' }
+
+const CONTENT_PATH = /^\/(places|articles)\/([^/]+)\/?$/
+
+export function parseAppRoute(pathname: string): AppRoute {
+  const match = CONTENT_PATH.exec(pathname)
+  if (match) {
+    try {
+      const slug = decodeURIComponent(match[2])
+      return match[1] === 'places' ? { kind: 'place', slug } : { kind: 'article', slug }
+    } catch {
+      return { kind: 'not-found' }
+    }
+  }
+  return parseExploreRoute(pathname)
+}
+
+export function placePath(slug: string): string {
+  return `/places/${encodeURIComponent(slug)}`
+}
+
+export function articlePath(slug: string): string {
+  return `/articles/${encodeURIComponent(slug)}`
+}

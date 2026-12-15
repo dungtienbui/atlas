@@ -1,0 +1,66 @@
+import { AppLink } from '../../app/AppLink'
+import { isNotFound } from './contentUtils'
+
+const PRIMARY_BUTTON =
+  'inline-flex min-h-11 items-center rounded-md bg-emerald-800 px-4 text-sm font-medium text-white hover:bg-emerald-900 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800'
+
+/** Skeleton of a content page (UI Specification 1.0, §5). */
+export function ContentSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="flex flex-col gap-4">
+      <div className="aspect-[16/7] w-full animate-pulse rounded-xl bg-slate-200" />
+      <div className="h-8 w-2/3 animate-pulse rounded bg-slate-200" />
+      <div className="h-4 w-1/3 animate-pulse rounded bg-slate-200" />
+      <div className="h-4 w-full animate-pulse rounded bg-slate-200" />
+      <div className="h-4 w-5/6 animate-pulse rounded bg-slate-200" />
+    </div>
+  )
+}
+
+interface ContentErrorProps {
+  error: Error
+  /** "địa điểm" or "bài viết". */
+  noun: string
+  isRetrying: boolean
+  onRetry: () => void
+}
+
+/** 404 (draft or unknown slug) or a load error with "Thử lại" (UI Specification 1.0, §5). */
+export function ContentError({ error, noun, isRetrying, onRetry }: ContentErrorProps) {
+  if (isNotFound(error)) {
+    return (
+      <div className="flex flex-col items-center gap-4 py-16 text-center">
+        <h1 className="text-2xl font-bold text-slate-900">Không tìm thấy {noun}</h1>
+        <p className="text-sm text-slate-600">Nội dung không tồn tại hoặc chưa được xuất bản.</p>
+        <AppLink href="/" className={PRIMARY_BUTTON}>
+          Về trang khám phá
+        </AppLink>
+      </div>
+    )
+  }
+
+  return (
+    <div role="alert" className="flex flex-col items-start gap-2 rounded-xl bg-red-50 p-4">
+      <p className="text-sm text-red-800">
+        Không tải được {noun}. {error.message}
+      </p>
+      <button type="button" onClick={onRetry} disabled={isRetrying} className={PRIMARY_BUTTON}>
+        {isRetrying ? 'Đang thử lại…' : 'Thử lại'}
+      </button>
+    </div>
+  )
+}
+
+/** Header shared by the content pages: the Atlas logo links back to Explore. */
+export function ContentHeader() {
+  return (
+    <header className="sticky top-0 z-[1100] flex h-16 shrink-0 items-center border-b border-slate-200 bg-white px-4 lg:px-6">
+      <AppLink
+        href="/"
+        className="rounded text-xl font-bold tracking-tight text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+      >
+        Atlas
+      </AppLink>
+    </header>
+  )
+}
