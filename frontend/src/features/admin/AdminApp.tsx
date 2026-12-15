@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { AppLink } from '../../app/AppLink'
 import { adminApi, fieldErrors, isUnauthenticated } from '../../lib/adminApi'
+import { resetAdminSession } from './adminQueries'
 import { adminPaths, type AdminRoute } from './adminRoutes'
 import { ArticleEditor } from './ArticleEditor'
 import { ArticlesPage } from './ArticlesPage'
@@ -28,9 +29,9 @@ export function AdminApp({ route }: { route: AdminRoute }) {
   if (me.isPending) {
     return <p className="p-6 text-sm text-slate-600">Đang kiểm tra phiên đăng nhập…</p>
   }
-  if (me.isError) {
-    return isUnauthenticated(me.error) ? <LoginForm /> : <div className="p-6"><ErrorBanner error={me.error} /></div>
-  }
+  if (isUnauthenticated(me.error)) return <LoginForm />
+  // A failed background check (e.g. network down) keeps the page, so unsaved edits are not lost.
+  if (!me.data) return <div className="p-6"><ErrorBanner error={me.error} /></div>
 
   return (
     <AdminLayout userName={me.data.data.name} route={route}>
@@ -70,8 +71,7 @@ function AdminLayout({ userName, route, children }: { userName: string; route: A
   const logout = useMutation({
     mutationFn: adminApi.logout,
     onSettled: () => {
-      queryClient.removeQueries({ queryKey: ['admin'] })
-      void queryClient.invalidateQueries({ queryKey: adminKeys.me })
+      void resetAdminSession(queryClient)
     },
   })
 
