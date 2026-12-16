@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\DatabaseServer;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -36,7 +37,9 @@ return new class extends Migration
             $table->index(['place_id', 'status', 'article_type']);
             $table->index('published_at');
 
-            if (Schema::getConnection()->getDriverName() === 'mysql') {
+            // SQLite (used by the test suite) and TiDB (TiDB Cloud Starter) have no
+            // InnoDB FULLTEXT indexes; search uses LIKE there (App\Services\PublicSearch).
+            if (DatabaseServer::supportsInnoDbFullText(Schema::getConnection())) {
                 $table->fullText(['title', 'excerpt', 'content']);
             }
         });

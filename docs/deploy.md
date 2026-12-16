@@ -220,3 +220,53 @@ Chuyển `current` về release trước, cache lại config/route, reload PHP-F
 - [ ] Cron backup đã chạy (xem `/var/log/atlas-backup.log`), đã khôi phục thử vào `atlas_restore_test`.
 - [ ] Đã chạy thử `rollback.sh` một lần (có thể deploy cùng commit hai lần rồi rollback).
 - [ ] Chỉ mở cổng 22, 80, 443; không có `.env` hay key trong Git.
+
+## 9. Dùng TiDB Cloud Starter thay MySQL cục bộ (tùy chọn)
+
+TiDB Cloud Starter (bản free, tương thích MySQL) chỉ thay **database**. Backend PHP, Nginx, ảnh tải lên (`shared/storage`) và hai frontend vẫn chạy trên máy chủ như các mục trên; bỏ qua phần cài và tạo DB ở mục "MySQL".
+
+Khác biệt cần biết:
+
+- **Search:** TiDB không có FULLTEXT của InnoDB. Migration tự bỏ hai index FULLTEXT khi gặp TiDB, và `GET /api/v1/search` tạm thời **chỉ tìm theo tên địa điểm** (mọi từ phải có trong tên, không phân biệt dấu); `type=article` trả danh sách rỗng. Trên MySQL search vẫn dùng FULLTEXT như cũ.
+- **TLS bắt buộc** với public endpoint (TLS 1.2/1.3, chứng chỉ Let's Encrypt).
+- **ID tự tăng không liên tục** (có thể nhảy cả nghìn số); ứng dụng không phụ thuộc điều này.
+- **Migration sau này:** TiDB hạn chế một số `ALTER TABLE` (ví dụ không thêm được cột STORED generated vào bảng có sẵn). Chạy thử migration mới trên TiDB trước khi phát hành.
+
+### Tạo cluster và kết nối
+
+1. Trên TiDB Cloud, tạo cluster Starter (chọn region AWS gần Việt Nam nhất, ví dụ Singapore), tạo database `atlas` với collation `utf8mb4_0900_ai_ci`:
+
+   ```sql
+   CREATE DATABASE atlas CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+   ```
+
+2. Trong hộp thoại **Connect** của cluster, lấy host, port (4000), user (có tiền tố, dạng `<prefix>.root`) và đặt mật khẩu. Nếu cluster giới hạn IP truy cập, thêm IP máy chủ.
+3. Trong `shared/backend.env` (xem khối mẫu TiDB trong `backend.env.production.example`):
+
+   ```dotenv
+   DB_HOST=<host từ Connect>
+   DB_PORT=4000
+   DB_DATABASE=atlas
+   DB_USERNAME=<prefix>.root
+   DB_PASSWORD=<mật khẩu>
+   DB_COLLATION=utf8mb4_0900_ai_ci
+   MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt
+   ```
+
+4. Deploy như mục 4, rồi kiểm tra `curl -s https://<domain>/api/v1/health` trả `database: ok`.
+
+### Backup
+
+Starter tự backup hằng ngày (xem thời gian giữ trong console; Starter không có backup thủ công). `deploy.sh` vẫn gọi `backup-mysql.sh` trước migration; để script dùng TiDB, `~/.my.cnf` cần thêm host, port và TLS:
+
+```ini
+[client]
+host=<host từ Connect>
+port=4000
+user=<prefix>.root
+password=<mật khẩu>
+ssl-ca=/etc/ssl/certs/ca-certificates.crt
+ssl-mode=VERIFY_IDENTITY
+```
+
+Chưa kiểm chứng `mysqldump` (với `--routines --triggers`) trên TiDB Starter: chạy `backup-mysql.sh` một lần bằng tay và khôi phục thử vào DB phụ trước khi dựa vào nó. Công cụ dump TiDB khuyến nghị là Dumpling.
