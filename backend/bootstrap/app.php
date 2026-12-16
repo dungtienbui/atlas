@@ -17,6 +17,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // Sanctum SPA auth: requests from SANCTUM_STATEFUL_DOMAINS get session + CSRF middleware.
         $middleware->statefulApi();
 
+        // Behind a TLS-terminating proxy (Render), trust its X-Forwarded-* headers so
+        // client IPs (rate limits) and https URLs are right. Unset on the VPS (Nginx + PHP-FPM).
+        if ($trustedProxies = env('TRUSTED_PROXIES')) {
+            $middleware->trustProxies(at: $trustedProxies);
+        }
+
         // API guests get a JSON 401 instead of a redirect to a non-existent login route.
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
     })

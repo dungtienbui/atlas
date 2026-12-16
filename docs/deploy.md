@@ -32,7 +32,7 @@ Lý do:
 - Cùng origin nên cookie Sanctum của CMS không cần cấu hình cross-site, CORS chỉ có một origin, không cần `SESSION_DOMAIN` đặc biệt (Architecture Spec mục 9).
 - Một máy, chi phí thấp, dễ backup; phù hợp modular monolith một developer.
 
-Phương án thay thế: frontend trên static hosting (Cloudflare Pages, Netlify) + API ở subdomain `api.` (cần `SESSION_DOMAIN=.example.vn`, `SANCTUM_STATEFUL_DOMAINS` = domain frontend, CORS có credentials); hoặc PaaS managed (Laravel Cloud, Railway) đắt hơn và MySQL managed tính phí riêng. Chỉ cân nhắc khi lưu lượng tăng.
+Phương án thay thế: frontend trên static hosting (Cloudflare Pages, Netlify; hướng dẫn chi tiết cho Render + Cloudflare Pages + TiDB: `docs/deploy-render-cloudflare.md`) + API ở subdomain `api.` (cần `SESSION_DOMAIN=.example.vn`, `SANCTUM_STATEFUL_DOMAINS` = domain frontend, CORS có credentials); hoặc PaaS managed (Laravel Cloud, Railway) đắt hơn và MySQL managed tính phí riêng. Chỉ cân nhắc khi lưu lượng tăng.
 
 ### Chi phí dự kiến/tháng (ước tính, kiểm tra lại giá khi mua)
 

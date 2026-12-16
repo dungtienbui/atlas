@@ -1,0 +1,10 @@
+# Cloudflare Pages (docs/deploy-render-cloudflare.md): the CMS build is copied to
+# dist/admin of this site. Pages applies these rules even when a file matches,
+# so only CMS routes are listed (never /admin/assets/*). Other paths fall back
+# to the public site's index.html automatically. Nginx ignores this file.
+/admin/places /admin/ 200
+/admin/places/* /admin/ 200
+/admin/articles /admin/ 200
+/admin/articles/* /admin/ 200
+/admin/sources /admin/ 200
+/admin/media /admin/ 200
