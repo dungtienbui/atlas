@@ -328,7 +328,11 @@ paths:
       operationId: search
       security: []  # public endpoint
       summary: Keyword search over published places and articles (MySQL FULLTEXT)
-      description: Accent-insensitive; "ben thanh" matches "Bến Thành".
+      description: >-
+        Accent-insensitive; "ben thanh" matches "Bến Thành".
+        On TiDB (TiDB Cloud Starter), which has no FULLTEXT, search temporarily
+        matches published place names only: every term must appear in the name,
+        and type=article returns no results.
       parameters:
         - name: q
           in: query

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\PublishStatus;
 use App\Models\Article;
 use App\Models\Place;
+use App\Support\DatabaseServer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -20,8 +21,15 @@ use Illuminate\Support\Str;
  * "Bến Thành". The collation keeps "đ" apart from "d", so every term containing
  * "d" also searches its "đ" spelling ("duong" finds "đường").
  *
- * Other drivers (SQLite in tests and local dev) and queries whose terms are all
- * shorter than InnoDB's minimum token size fall back to LIKE on the title.
+ * MySQL queries whose terms are all shorter than InnoDB's minimum token size
+ * fall back to LIKE on the title.
+ *
+ * TiDB (TiDB Cloud Starter) has no InnoDB FULLTEXT or MATCH ... AGAINST, and
+ * SQLite (tests, local dev) has no FULLTEXT either. Both use keyword mode, which
+ * for now searches place names only (content search is off there by the owner's
+ * decision, 16/12/2026): every term must appear (LIKE) in the name. With
+ * `utf8mb4_0900_ai_ci` columns LIKE ignores tone marks on TiDB too; "d" terms
+ * also search their "đ" spelling. Articles are not returned in this mode.
  */
 class PublicSearch
 {
@@ -30,19 +38,42 @@ class PublicSearch
 
     private const SNIPPET_LENGTH = 200;
 
+    /** InnoDB FULLTEXT in boolean mode (MySQL). */
+    private const MODE_FULLTEXT = 'fulltext';
+
+    /** Every term via LIKE on the place name; no articles (TiDB, SQLite). */
+    private const MODE_KEYWORD = 'keyword';
+
+    /** The whole query via LIKE on the title (MySQL with only short terms). */
+    private const MODE_TITLE = 'title';
+
+    /** Escape character for LIKE patterns; set explicitly because SQLite has no default. */
+    private const LIKE_ESCAPE = '!';
+
     /** @return LengthAwarePaginator<int, object> */
     public function search(string $q, string $type, int $perPage): LengthAwarePaginator
     {
         $terms = $this->terms($q);
-        $useFullText = DB::connection()->getDriverName() === 'mysql'
-            && collect($terms)->contains(fn (string $term) => mb_strlen($term) >= self::MIN_TOKEN_LENGTH);
+        if ($terms === []) {
+            $mode = self::MODE_TITLE;
+        } elseif (! DatabaseServer::supportsInnoDbFullText()) {
+            $mode = self::MODE_KEYWORD;
+        } elseif (collect($terms)->contains(fn (string $term) => mb_strlen($term) >= self::MIN_TOKEN_LENGTH)) {
+            $mode = self::MODE_FULLTEXT;
+        } else {
+            $mode = self::MODE_TITLE;
+        }
 
         $parts = [];
         if ($type !== 'article') {
-            $parts[] = $this->placeQuery($q, $terms, $useFullText);
+            $parts[] = $this->placeQuery($q, $terms, $mode);
         }
-        if ($type !== 'place') {
-            $parts[] = $this->articleQuery($q, $terms, $useFullText);
+        if ($type !== 'place' && $mode !== self::MODE_KEYWORD) {
+            $parts[] = $this->articleQuery($q, $terms, $mode);
+        }
+        if ($parts === []) {
+            // type=article in keyword mode: content search is off.
+            $parts[] = $this->placeQuery($q, $terms, $mode)->whereRaw('1 = 0');
         }
 
         $union = array_shift($parts);
@@ -69,7 +100,7 @@ class PublicSearch
     }
 
     /** @param  list<string>  $terms */
-    private function placeQuery(string $q, array $terms, bool $useFullText): QueryBuilder
+    private function placeQuery(string $q, array $terms, string $mode): QueryBuilder
     {
         $query = Place::query()
             ->published()
@@ -82,11 +113,11 @@ class PublicSearch
                 DB::raw('NULL as place_slug'),
             ]);
 
-        return $this->applyMatch($query, ['places.name', 'places.short_description', 'places.address'], 'places.name', $q, $terms, $useFullText);
+        return $this->applyMatch($query, ['places.name', 'places.short_description', 'places.address'], 'places.name', $q, $terms, $mode);
     }
 
     /** @param  list<string>  $terms */
-    private function articleQuery(string $q, array $terms, bool $useFullText): QueryBuilder
+    private function articleQuery(string $q, array $terms, string $mode): QueryBuilder
     {
         // Same visibility rule as Article::publiclyVisible(), written as a join so
         // the parent place slug comes with the row.
@@ -104,7 +135,7 @@ class PublicSearch
                 'places.slug as place_slug',
             ]);
 
-        return $this->applyMatch($query, ['articles.title', 'articles.excerpt', 'articles.content'], 'articles.title', $q, $terms, $useFullText);
+        return $this->applyMatch($query, ['articles.title', 'articles.excerpt', 'articles.content'], 'articles.title', $q, $terms, $mode);
     }
 
     /**
@@ -112,9 +143,9 @@ class PublicSearch
      * @param  list<string>  $columns
      * @param  list<string>  $terms
      */
-    private function applyMatch(Builder $query, array $columns, string $titleColumn, string $q, array $terms, bool $useFullText): QueryBuilder
+    private function applyMatch(Builder $query, array $columns, string $titleColumn, string $q, array $terms, string $mode): QueryBuilder
     {
-        if ($useFullText) {
+        if ($mode === self::MODE_FULLTEXT) {
             $match = 'MATCH('.implode(', ', $columns).') AGAINST (? IN BOOLEAN MODE)';
             $against = $this->booleanQuery($terms);
 
@@ -124,12 +155,55 @@ class PublicSearch
                 ->toBase();
         }
 
-        $like = '%'.addcslashes($q, '%_\\').'%';
+        if ($mode === self::MODE_KEYWORD) {
+            return $this->applyKeywords($query, $titleColumn, $terms);
+        }
 
         return $query
             ->selectRaw('1 as score')
-            ->where($titleColumn, 'like', $like)
+            ->whereRaw($this->likeSql($titleColumn), [$this->likePattern($q)])
             ->toBase();
+    }
+
+    /**
+     * Every term must appear in the title column (place name).
+     *
+     * @param  Builder<covariant \Illuminate\Database\Eloquent\Model>  $query
+     * @param  list<string>  $terms
+     */
+    private function applyKeywords(Builder $query, string $titleColumn, array $terms): QueryBuilder
+    {
+        foreach ($terms as $term) {
+            $query->where(function (Builder $where) use ($titleColumn, $term) {
+                foreach ($this->spellings($term) as $spelling) {
+                    $where->orWhereRaw($this->likeSql($titleColumn), [$this->likePattern($spelling)]);
+                }
+            });
+        }
+
+        return $query->selectRaw('1 as score')->toBase();
+    }
+
+    /**
+     * The term, plus its "đ" spelling when it contains "d" (collations keep the two apart).
+     *
+     * @return list<string>
+     */
+    private function spellings(string $term): array
+    {
+        return str_contains($term, 'd') ? [$term, str_replace('d', 'đ', $term)] : [$term];
+    }
+
+    private function likeSql(string $column): string
+    {
+        return "$column LIKE ? ESCAPE '".self::LIKE_ESCAPE."'";
+    }
+
+    private function likePattern(string $value): string
+    {
+        $escape = self::LIKE_ESCAPE;
+
+        return '%'.str_replace([$escape, '%', '_'], [$escape.$escape, $escape.'%', $escape.'_'], $value).'%';
     }
 
     /**
@@ -157,8 +231,9 @@ class PublicSearch
             if (mb_strlen($term) < self::MIN_TOKEN_LENGTH) {
                 continue;
             }
-            $parts[] = str_contains($term, 'd')
-                ? '+('.$term.'* '.str_replace('d', 'đ', $term).'*)'
+            $spellings = $this->spellings($term);
+            $parts[] = count($spellings) > 1
+                ? '+('.implode('* ', $spellings).'*)'
                 : '+'.$term.'*';
         }
 

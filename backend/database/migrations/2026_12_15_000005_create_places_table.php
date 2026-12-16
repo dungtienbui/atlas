@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\DatabaseServer;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -30,8 +31,9 @@ return new class extends Migration
             $table->index('published_at');
             $table->index(['latitude', 'longitude']);
 
-            // SQLite (used by the test suite) has no FULLTEXT indexes.
-            if (Schema::getConnection()->getDriverName() === 'mysql') {
+            // SQLite (used by the test suite) and TiDB (TiDB Cloud Starter) have no
+            // InnoDB FULLTEXT indexes; search uses LIKE there (App\Services\PublicSearch).
+            if (DatabaseServer::supportsInnoDbFullText(Schema::getConnection())) {
                 $table->fullText(['name', 'short_description', 'address']);
             }
         });

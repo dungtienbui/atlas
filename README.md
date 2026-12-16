@@ -124,6 +124,8 @@ The two apps share no code at build time. The CMS keeps small copies of what it 
 
 Production runs on one Ubuntu VPS with Nginx, PHP-FPM and MySQL 8, with the public site, the CMS (`/admin`) and the API on the same domain over HTTPS. Nginx config, production env templates and the deploy, rollback, backup and restore scripts are in [`deploy/`](deploy/); the step-by-step guide (Vietnamese) is [docs/deploy.md](docs/deploy.md).
 
+The database can instead be TiDB Cloud Starter (MySQL-compatible, TLS required); see section 9 of [docs/deploy.md](docs/deploy.md). TiDB has no InnoDB FULLTEXT, so there the migrations skip the FULLTEXT indexes and `GET /api/v1/search` temporarily matches place names only.
+
 ## Verification commands
 
 | App | Command | What it checks |
@@ -136,7 +138,7 @@ Production runs on one Ubuntu VPS with Nginx, PHP-FPM and MySQL 8, with the publ
 | frontend_client, frontend_admin | `npm run test` | Unit tests with Vitest (`src/**/*.test.ts`) |
 | frontend_client, frontend_admin | `npm run build` | Type check and production build |
 
-SQLite has no FULLTEXT indexes, so the test suite skips them. To run the tests on MySQL, create an empty database (e.g. `atlas_test`) and run `DB_CONNECTION=mysql DB_DATABASE=atlas_test php artisan test`; the tests wipe that database.
+SQLite has no FULLTEXT indexes, so the test suite skips them and search runs in the same place-name mode as on TiDB (`tests/Feature/Api/SearchApiTest.php`). To run the tests on MySQL, create an empty database (e.g. `atlas_test`) and run `DB_CONNECTION=mysql DB_DATABASE=atlas_test php artisan test`; the tests wipe that database.
 
 Run all of them before opening a pull request. There is no CI workflow yet; the checks are run locally.
 
